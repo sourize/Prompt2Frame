@@ -15,7 +15,7 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .check import Rejected, check
+from .check import MAX_CHARS, Rejected, check
 from .writer import Busy, Declined, Unavailable, Writer, messages
 
 log = logging.getLogger("prompt2frame")
@@ -49,9 +49,10 @@ class Job:
     previous: tuple[str, str] | None = None
     id: str = field(default_factory=lambda: secrets.token_urlsafe(12))
     created: float = field(default_factory=time.time)
-    state: str = "queued"  # queued, writing, rehearsing, drawing, done, failed
+    state: str = "queued"  # queued, writing, rehearsing, drawing, checking, done, failed
     attempt: int = 1
     note: str = ""  # why the last attempt was thrown away
+    sheet: str = ""  # key moments as one picture, for the reviewer
     frame: int = 0
     frames: int = 0
     seconds: float = 0
@@ -172,7 +173,7 @@ class Performer:
             case "rehearsed":
                 job.state, job.frames, job.seconds = "drawing", int(m["frames"]), float(m["seconds"])
                 job.beats = align(job.prompt, _cues(m), job.seconds)
-            case "still" if isinstance(m.get("jpeg"), str) and re.fullmatch(r"[A-Za-z0-9+/=]+", m["jpeg"]):
+            case "still" if _jpeg(m.get("jpeg")):
                 if len(job.stills) < 60:
                     job.stills.append((int(m["frame"]), m["jpeg"]))
             case "frame":
@@ -191,6 +192,7 @@ class Performer:
                     raise Broken("The film came out broken.")
                 job.film.write_bytes(data)
                 job.seconds = float(m["seconds"])
+                job.sheet = _jpeg(m.get("sheet"))
                 job.beats = align(job.prompt, _cues(m), job.seconds)
                 return True
         return False
@@ -200,6 +202,10 @@ class Performer:
             self.process.kill()
             await self.process.wait()
         shutil.rmtree(self.dir, ignore_errors=True)
+
+
+def _jpeg(value) -> str:
+    return value if isinstance(value, str) and re.fullmatch(r"[A-Za-z0-9+/=]+", value) else ""
 
 
 def _cues(m: dict) -> list:
@@ -275,29 +281,40 @@ class Studio:
             job.error = {"code": code, "message": message or MESSAGES[code], "retryAfter": retry_after}
             job.state = "failed"
 
-        failure, code, flawed = None, "script", ""
+        failure, code, flawed, first_cut = None, "script", "", None
         try:
             for job.attempt in range(1, ATTEMPTS + 1):
                 job.state, job.frame, job.frames, job.stills = "writing", 0, 0, []
                 try:
                     job.script = await self.writer.write(messages(job.prompt, job.ground, job.previous, failure))
                 except (Busy, Unavailable):
-                    if flawed:
+                    if flawed or first_cut:
                         break
                     raise
                 try:
                     check(job.script)
                     # The last attempt is shown even if the rehearsal is not happy with its looks.
                     await self._perform(job, strict=job.attempt < ATTEMPTS)
-                    return
+                    # One look by eye, while there is still a try left to act on it.
+                    if first_cut or job.attempt == ATTEMPTS:
+                        return
+                    job.state = "checking"
+                    if not (seen := await self.writer.review(job.prompt, job.sheet)):
+                        return
+                    first_cut = (job.script, job.seconds, job.beats)
+                    failure = (job.script[:MAX_CHARS], f"The film was drawn, and someone who watched it says: {seen}")
                 except Rejected as e:
-                    failure, code = (job.script[:8000], str(e)), "script"
+                    failure, code = (job.script[:MAX_CHARS], str(e)), "script"
                 except Broken as e:
-                    failure, code = (job.script[:8000], str(e)), e.code
+                    failure, code = (job.script[:MAX_CHARS], str(e)), e.code
                     if isinstance(e, Flawed):
                         flawed = job.script
-                job.note = failure[1][:200]
+                job.note = failure[1].removeprefix("The film was drawn, and someone who watched it says: ")[:200]
                 log.info("job %s attempt %s: %s", job.id, job.attempt, job.note)
+            if first_cut:
+                # The second cut did not work out. The first is still on disk.
+                job.script, job.seconds, job.beats = first_cut
+                return
             if flawed:
                 job.script = flawed
                 with contextlib.suppress(Broken):
@@ -315,8 +332,10 @@ class Studio:
             log.exception("job %s", job.id)
             fail("internal")
         finally:
+            if not job.error:
+                job.state = "done"
             job.finished = time.time()
-            job.stills = []
+            job.stills, job.sheet = [], ""
             log.info("job %s: %s after %s attempt(s), %.1fs", job.id, job.state, job.attempt, job.finished - job.created)
 
     async def _perform(self, job: Job, strict: bool) -> None:
@@ -325,7 +344,6 @@ class Studio:
             await performer.perform(job, job.script, strict)
         finally:
             await performer.close()
-        job.state = "done"
 
     async def _take_spare(self) -> Performer:
         ready, self.spare = self.spare, None

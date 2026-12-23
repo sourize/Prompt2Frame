@@ -23,7 +23,7 @@ logging.getLogger("httpx").setLevel(logging.WARNING)
 MAX_BODY = 4096
 MAX_PROMPT = 300
 # (films, seconds). A repeat of a finished sentence is free and never counted.
-LIMITS = [(5, 10 * 60), (25, 24 * 3600)]
+LIMITS = [(5, 10 * 60), (10, 24 * 3600)]
 # These words need a dark ground: a white moon on white paper is no moon at all.
 NIGHT = re.compile(r"\b(white|night|moon|stars|starry|space|galaxy|(black|dark) (background|sky))\b", re.I)
 

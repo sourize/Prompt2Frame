@@ -176,6 +176,8 @@ function stage(job: Job | undefined, asleep: boolean): string {
       return job.ahead ? `${job.ahead} ${job.ahead === 1 ? "film" : "films"} ahead of yours` : "Next up";
     case "writing":
       return job.attempt > 1 ? `Rewriting the script, try ${job.attempt}` : "Writing the script";
+    case "checking":
+      return "Checking how it looks";
     case "rehearsing":
       return "Rehearsing, to catch mistakes";
     default:
@@ -190,7 +192,7 @@ function Making({ since, job, image, asleep }: { since: number; job?: Job; image
     return () => clearInterval(tick);
   }, []);
   const elapsed = (now - since) / 1000;
-  const share = job?.state === "drawing" && job.frames ? job.frame / job.frames : 0;
+  const share = job?.state === "checking" ? 1 : job?.state === "drawing" && job.frames ? job.frame / job.frames : 0;
 
   return (
     <>

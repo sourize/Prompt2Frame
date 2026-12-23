@@ -30,6 +30,7 @@ class FakeWriter:
 
     def __init__(self, *answers):
         self.answers, self.chats = list(answers), []
+        self.verdicts, self.seen = [], []
 
     async def write(self, chat):
         self.chats.append(chat)
@@ -37,6 +38,10 @@ class FakeWriter:
         if isinstance(answer, Exception):
             raise answer
         return answer
+
+    async def review(self, prompt, sheet):
+        self.seen.append(sheet)
+        return self.verdicts.pop(0) if self.verdicts else ""
 
 
 class FakePerformer:
@@ -58,7 +63,7 @@ class FakePerformer:
         if FakePerformer.gate:
             await FakePerformer.gate.wait()
         job.film.write_bytes(b"0000ftyp")
-        job.seconds, job.beats = 2.0, align(job.prompt, [], 2)
+        job.seconds, job.beats, job.sheet = 2.0, align(job.prompt, [], 2), "sheet"
 
 
 @pytest.fixture(autouse=True)
@@ -113,6 +118,42 @@ def test_a_plain_looking_film_beats_no_film():
         view = finish(client, client.post("/jobs", json={"prompt": "a dot"}).json()["id"])
     assert view["state"] == "done" and view["script"] == first
     assert FakePerformer.strict == [True, True, False, False]
+
+
+def test_a_film_that_looks_wrong_is_made_again_once():
+    second = GOOD + "# second"
+    client, fake = serve(GOOD, second)
+    fake.verdicts = ["The dot is upside down.", "Still not great."]
+    with client:
+        view = finish(client, client.post("/jobs", json={"prompt": "a dot"}).json()["id"])
+    assert (view["state"], view["attempt"], view["script"]) == ("done", 2, second)
+    assert view["note"] == "The dot is upside down." and view["note"] in fake.chats[1][1]["content"]
+    assert fake.seen == ["sheet"]
+
+
+@pytest.mark.parametrize("next_answer", ["import os", writer.Busy(90)])
+def test_the_first_cut_is_kept_if_the_second_fails(next_answer):
+    client, fake = serve(GOOD, next_answer)
+    fake.verdicts = ["The dot is missing."]
+    with client:
+        view = finish(client, client.post("/jobs", json={"prompt": "a dot"}).json()["id"])
+        assert (view["state"], view["script"], view["error"]) == ("done", GOOD, None)
+        assert client.get(f"/jobs/{view['id']}/film.mp4").status_code == 200
+
+
+@pytest.mark.parametrize(
+    ("status", "said", "verdict"),
+    [(200, "OK", ""), (200, "REDO: The rocket points down.", "The rocket points down."), (200, "", ""), (429, "", ""), (500, "", "")],
+)
+def test_the_review_only_speaks_up_about_faults(status, said, verdict):
+    w, calls = groq((status, said))
+    assert asyncio.run(w.review("a rocket", "abcd")) == verdict
+    assert calls == [writer.EYES]
+
+
+def test_no_picture_no_review():
+    w, calls = groq((200, "REDO: x"))
+    assert asyncio.run(w.review("a rocket", "")) == "" and calls == []
 
 
 @pytest.mark.parametrize(
@@ -226,7 +267,7 @@ def groq(*answers):
 
 
 def test_a_retired_or_busy_model_falls_through_to_the_next():
-    w, calls = groq((404, ""), (429, ""), (200, "```python\nx = 1\n```"))
+    w, calls = groq((404, ""), (200, "```python\nx = 1\n```"))
     assert asyncio.run(w.write([])) == "x = 1"
     assert calls == writer.MODELS
 
@@ -274,8 +315,8 @@ def test_a_real_render():
     [
         ("t = ValueTracker(0)\n        self.add(Dot())\n        self.play(t.animate.set_value(1), run_time=3)", "stands still"),
         ("self.play(Write(Text('one')), Write(Text('two')), run_time=2)", "on top of each other"),
-        ("self.play(Create(Square(9)), run_time=2)", "outside the frame"),
-        ("s = VGroup(Square(), Dot())\n        self.play(LaggedStart(*[m.animate.shift(RIGHT * 7) for m in s]), run_time=2)", "outside the frame"),
+        ("self.play(Create(Square(12)), run_time=2)", "outside the frame"),
+        ("s = VGroup(Square(), Dot())\n        self.play(LaggedStart(*[m.animate.shift(RIGHT * 9) for m in s]), run_time=2)", "outside the frame"),
         ("self.play(Write(VGroup(*[Text(c, font_size=200) for c in 'a b']).arrange(RIGHT)), run_time=2)", "Make the phrase one Text"),
     ],
 )

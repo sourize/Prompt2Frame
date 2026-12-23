@@ -21,6 +21,7 @@
   --card: #222225;
   --raised: #242427;
   --accent: #ff8a3d;
+  --plane: rgb(255 255 255 / 0.035);
 }
 [data-ground="day"] {
   --bg: #fbfbfb;
@@ -31,6 +32,7 @@
   --card: #f3f3f4;
   --raised: #fff;
   --accent: #e8590c;
+  --plane: rgb(9 9 11 / 0.045);
 }
 :root {
   --out: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -98,20 +100,67 @@ button {
   touch-action: manipulation;
 }
 
+.backdrop {
+  --unit: 4.5rem;
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  overflow: hidden;
+  background:
+    linear-gradient(var(--plane) 1px, transparent 1px) 50% 50% / var(--unit) var(--unit),
+    linear-gradient(90deg, var(--plane) 1px, transparent 1px) 50% 50% / var(--unit) var(--unit);
+  mask: radial-gradient(ellipse 75% 70% at 50% 32%, #000 20%, transparent);
+  transition: opacity 0.6s;
+}
+.backdrop[data-quiet] {
+  opacity: 0.45;
+}
+.backdrop svg {
+  position: absolute;
+  top: 32%;
+  left: 50%;
+  width: 160rem;
+  height: 25rem;
+  translate: -50% -50%;
+  /* Nearly gone behind the text column. */
+  mask: linear-gradient(90deg, #000 36%, rgb(0 0 0 / 0.15) 42% 58%, #000 64%);
+}
+.backdrop path {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  opacity: 0.2;
+  animation: slide 48s linear infinite;
+}
+.backdrop path + path {
+  stroke: var(--fg);
+  opacity: 0.1;
+  animation-duration: 70s;
+  animation-direction: reverse;
+}
+@keyframes slide {
+  to {
+    transform: translateX(-640px);
+  }
+}
+
+/* One small bar in the middle, so the controls sit with the page and not in the corners. */
 header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  height: 4rem;
-  padding: 0 max(var(--gutter), env(safe-area-inset-right)) 0 max(var(--gutter), env(safe-area-inset-left));
   position: sticky;
-  top: 0;
+  top: max(0.75rem, env(safe-area-inset-top));
   z-index: 2;
-  background: linear-gradient(var(--bg) 60%, transparent);
+  width: fit-content;
+  margin: 0.75rem auto 0;
+  padding: 0 0.25rem;
+  display: flex;
+  align-items: center;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: 1.5rem;
 }
 nav {
   display: flex;
-  margin-right: -0.75rem;
 }
 .mark {
   color: var(--fg);
@@ -122,6 +171,7 @@ nav {
 }
 button.mark {
   font-size: 1.0625rem;
+  padding: 0 0.625rem 0 1rem;
   min-height: 2.75rem;
 }
 .tool {
@@ -131,7 +181,7 @@ button.mark {
   display: grid;
   place-items: center;
   color: var(--text);
-  border-radius: 0.75rem;
+  border-radius: 50%;
   transition: color 0.15s, background-color 0.15s, scale 0.2s var(--out);
 }
 .tool:hover {
@@ -276,6 +326,7 @@ main {
 .pill {
   min-height: 2.5rem;
   padding: 0.375rem 1rem;
+  background: var(--bg);
   border: 1px solid var(--line);
   border-radius: 1.25rem;
   font-size: 0.875rem;
@@ -372,7 +423,7 @@ summary {
   display: grid;
   align-content: start;
   gap: 3rem;
-  padding: 1rem 0 2rem;
+  padding: 2rem 0;
 }
 .take {
   scroll-margin-top: 5rem;

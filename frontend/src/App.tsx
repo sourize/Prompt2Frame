@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import type { Ground, Problem } from "./api.ts";
+import { Backdrop } from "./Backdrop.tsx";
 import { Composer } from "./Composer.tsx";
 import { Examples } from "./Examples.tsx";
 import gallery from "./gallery.json";
@@ -148,14 +149,13 @@ export function App() {
 
   return (
     <>
+      <Backdrop quiet={talking} />
       <header>
         {talking ? (
           <button type="button" className="mark" onClick={goHome} title="Home">
             Prompt2Frame
           </button>
-        ) : (
-          <span />
-        )}
+        ) : null}
         <nav>
           {talking && (
             <button type="button" className="tool" onClick={goHome} aria-label="New film" title="New film">

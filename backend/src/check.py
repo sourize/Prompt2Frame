@@ -70,7 +70,10 @@ COLORS = (
           "LIGHT_GREY DARK_GREY LIGHTER_GRAY DARKER_GRAY PURE_RED PURE_GREEN PURE_BLUE".split())
 )
 
-NAMES = BUILTINS | MANIM | COLORS | RATES | set(MODULES) | {"cue", "rate_functions"}
+# Our own parts, from kit.py.
+KIT = set("title say icon card cells bars swap row column place connect send network tree chart square_on scenery stand tint glow".split())
+
+NAMES = BUILTINS | MANIM | COLORS | RATES | KIT | set(MODULES) | {"cue", "rate_functions"}
 
 ATTRS = set(
     """
@@ -109,6 +112,7 @@ ATTRS = set(
     x_length y_length n2p p2n number_to_point point_to_number get_tick get_tick_marks ticks numbers add_numbers add_labels
     add_coordinates get_unit_size get_background_lines background_lines faded_lines prepare_for_nonlinear_transform
     polar_to_point pr2pt point_to_polar pt2pr underlying_function function t_range t_min t_max
+    box label
     vertices edges add_vertices add_edges remove_vertices remove_edges change_layout
     get_rows get_columns get_cell get_entries get_highlighted_cell add_highlighted_cell get_horizontal_lines
     get_vertical_lines get_labels get_col_labels get_row_labels
@@ -181,6 +185,9 @@ def check(code: str) -> ast.Module:
     scene = scenes[0]
     if len(scene.bases) != 1 or scene.keywords or not (isinstance(scene.bases[0], ast.Name) and scene.bases[0].id in SCENES):
         raise Rejected("The class must extend Scene, MovingCameraScene or ThreeDScene.")
+    # A common slip that is safe to put right: moving the camera needs the scene that can.
+    if scene.bases[0].id == "Scene" and any(isinstance(n, ast.Attribute) and ast.unparse(n) == "self.camera.frame" for n in nodes):
+        scene.bases[0].id = "MovingCameraScene"
     methods = [n for n in scene.body if isinstance(n, ast.FunctionDef)]
     if "construct" not in {m.name for m in methods}:
         raise Rejected("The class needs a construct(self) method.")
@@ -214,7 +221,9 @@ def check(code: str) -> ast.Module:
         if isinstance(n, ast.Attribute) and n.attr not in ATTRS and not (_is_self(n.value) and n.attr in own):
             raise Rejected(f"Line {line}: '.{n.attr}' is not available.")
         for name in _identifiers(n):
-            if name.startswith("_") and name != "_":
+            # A plain local such as _x is harmless. Anything reached through an object, or with two underscores, is not.
+            local = isinstance(n, (ast.Name, ast.arg)) and not name.startswith("__") and name in bound
+            if name.startswith("_") and name != "_" and not local:
                 raise Rejected(f"Line {line}: names may not start with an underscore.")
         if isinstance(n, ast.Constant):
             if isinstance(n.value, (bytes, complex)) or n.value is Ellipsis:

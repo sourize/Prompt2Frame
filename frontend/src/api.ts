@@ -10,7 +10,7 @@ export interface Job {
   id: string;
   prompt: string;
   ground: Ground;
-  state: "queued" | "writing" | "rehearsing" | "drawing" | "done" | "failed";
+  state: "queued" | "writing" | "rehearsing" | "drawing" | "checking" | "done" | "failed";
   ahead: number;
   attempt: number;
   note: string;

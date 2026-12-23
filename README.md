@@ -10,13 +10,15 @@ A language model writes a [Manim](https://www.manim.community) script for the se
 
 ## How a film is made
 
-1. **Write.** The backend asks a model on Groq for a script. The script calls `cue("...")` with the words each step shows, which is how the words get their timing. If one model is out of free quota, the next one is asked.
+1. **Write.** A model on Groq plans the film and writes the script. It works with a small [drawing kit](backend/src/kit.py): labelled cards, arrows that stop at the edges, bars, trees, charts, captions, outdoor scenery and 144 icons. Models are good at deciding what to show and poor at coordinates, so the kit does the coordinates.
 2. **Check.** `check.py` parses the script and allows only listed names, attributes and syntax.
-3. **Rehearse.** The script runs once at 6 frames a second without drawing anything. This finds crashes in about a second, and gives the exact length. It also finds pictures that stand still, labels on top of each other and shapes outside the frame.
-4. **Repair.** Any of those goes back to the model with the reason, up to twice. The visitor sees that reason too.
-5. **Draw.** The script runs again at 1280x720 and 30 frames a second, straight into one video encoder. Frames are sent to the browser as they are drawn.
+3. **Rehearse.** The script runs once at 6 frames a second without drawing anything. This finds crashes in about a second. It also finds pictures that stand still, text on top of text and shapes outside the frame, and works out how to frame the picture so it fills the screen.
+4. **Draw.** The script runs again at 1920x1080 and 30 frames a second, straight into one video encoder. Frames are sent to the browser as they are drawn.
+5. **Look.** A second model, one that can see, gets four moments of the finished film and the sentence. If something is clearly wrong, the film is made once more with that note.
 
-The browser asks for progress every 600 ms. Asking for the same sentence again returns the same film and costs nothing.
+A script that fails at any step goes back to the writer with the reason, up to twice. The visitor sees the reason too. If the second version does not work out, the first one is shown.
+
+The script calls `cue("...")` with the words each step shows, which is how the words of your message get their timing. The browser asks for progress every 600 ms. Asking for the same sentence again returns the same film and costs nothing.
 
 ## Running code nobody has read
 
@@ -38,7 +40,7 @@ The process handles one film and is thrown away. If either lock is missing, noth
 
 `tests/test_lockdown.py` tries 16 attacks from inside. With the walls removed, 15 of them succeed. With them, none do.
 
-**Around it:** the browser only talks to `api/studio.js`, which forwards four exact routes and keeps every token on the server. Each visitor gets 5 films in 10 minutes and 25 a day. The queue holds 6. The server stops calling models after 250 calls a day. Films are kept for a day.
+**Around it:** the browser only talks to `api/studio.js`, which forwards four exact routes and keeps every token on the server. Each visitor gets 5 films in 10 minutes and 10 a day. The queue holds 6. The server stops calling models after 250 calls a day. Films are kept for a day.
 
 ### What this replaced
 
@@ -109,9 +111,9 @@ Do not start any of these names with `VITE_`. Vite would allow them into the pub
 
 ## Limits worth knowing
 
-- The models get geometry wrong sometimes. The rehearsal catches broken films, not wrong ones.
+- The models still get some films wrong, geometry most of all. The look at the end catches many of those, not all.
 - One film is drawn at a time, and jobs live in memory. A restart forgets them.
-- The free Groq quota allows roughly one or two films a minute.
+- The free Groq quota is 200,000 tokens a day for each model. That is roughly 40 scripts a day from the best model and 40 to 50 from its backup, for all visitors together.
 - Scripts have no LaTeX. Maths is written with Unicode.
 - A sleeping free host takes a minute or more to wake. The page says so and sends the sentence when it is up.
 
@@ -121,11 +123,12 @@ Do not start any of these names with `VITE_`. Vite would allow them into the pub
 backend/src/check.py      what a script may contain
 backend/src/lockdown.py   what the render process gives up
 backend/src/stage.py      the render process: rehearsal, critic, drawing
-backend/src/writer.py     the prompt and the models
+backend/src/kit.py        the ready-made parts scripts draw with
+backend/src/writer.py     the instructions, the writers and the reviewer
 backend/src/jobs.py       the queue, retries and word timing
 backend/src/app.py        routes and limits
 frontend/api/studio.js    the only way in from the browser
 frontend/src/             the page
 ```
 
-MIT licence. The [Geist](https://vercel.com/font) typeface is under the SIL Open Font Licence.
+MIT licence. The [Geist](https://vercel.com/font) typeface is under the SIL Open Font Licence. The icons are from [Phosphor](https://phosphoricons.com), MIT licence.
