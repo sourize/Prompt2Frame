@@ -295,6 +295,7 @@ def test_the_daily_budget_is_a_hard_stop(monkeypatch):
 def test_a_refusal_is_not_a_script():
     with pytest.raises(writer.Declined, match="question"):
         writer.extract("NO: that is a question, not a film")
+    assert writer.extract("```python\nText('Found \u2705 a → b')\n```") == "Text('Found  a → b')"
 
 
 @pytest.mark.skipif(sys.platform != "linux", reason="the render process only runs on Linux")

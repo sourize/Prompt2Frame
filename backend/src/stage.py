@@ -36,7 +36,7 @@ from lockdown import lock_down  # noqa: E402
 
 WIDTH, HEIGHT, FPS = 1920, 1080, 30
 REHEARSAL_FPS = 6
-MIN_SECONDS, MAX_SECONDS = 1, 24
+MIN_SECONDS, MAX_SECONDS = 1, 30
 STILLS = 24
 SHEET = 4  # moments on the sheet that a second model looks at
 
@@ -182,6 +182,9 @@ class Film(CairoRenderer):
         args = [
             (manim.Wait(0.3) if a in scene.mobjects else manim.FadeIn(a)) if isinstance(a, manim.Mobject) else a for a in args
         ] or [manim.Wait(0.3)]
+        # Recolouring a thing and flashing it at once would leave the old colour behind. The recolouring matters more.
+        moved = {id(a.mobject) for a in args if not isinstance(a, manim.Indicate) and getattr(a, "mobject", None)}
+        args = [a for a in args if not (isinstance(a, manim.Indicate) and id(a.mobject) in moved)]
         for a in args:
             if isinstance(a, manim.Animation) and a.run_time <= 0:
                 a.run_time = 0.1
@@ -287,6 +290,7 @@ CAMERAS = {"Scene": manim.Camera, "MovingCameraScene": MovingCamera, "ThreeDScen
 
 def perform(program, base: str, colors: dict, sink=None, framing=(1.0, 0.0, 0.0)):
     """Run the script once. Returns (seconds, cues, what the critic saw)."""
+    kit.reset()
     random.seed(7)
     np.random.seed(7)
     manim.config.frame_rate = FPS if sink else REHEARSAL_FPS

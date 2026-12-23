@@ -12,10 +12,10 @@ import { type Film, reopen, useStudio } from "./useStudio.ts";
 const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const SHOWS: Film[] = gallery.map((g) => ({ ...g, video: `/films/${g.slug}`, poster: `/films/${g.slug}` }));
 const IDEAS = [
-  "A red circle turns into a blue square",
-  "A pendulum slows down until it stops",
+  "A rocket lifts off and reaches orbit around the Earth",
+  "Four waves add up to make a square wave",
   "A neural network lights up layer by layer",
-  "Plot a sine wave with a dot riding along it",
+  "Night falls on a city and the windows light up",
 ];
 
 interface Turn {
@@ -152,7 +152,7 @@ export function App() {
       <Backdrop quiet={talking} />
       <header>
         {talking ? (
-          <button type="button" className="mark" onClick={goHome} title="Home">
+          <button type="button" className="mark" translate="no" onClick={goHome} title="Home">
             Prompt2Frame
           </button>
         ) : null}
@@ -194,7 +194,7 @@ export function App() {
           </div>
         ) : (
           <div className="hero">
-            <h1 className="mark">Prompt2Frame</h1>
+            <h1 className="mark" translate="no">Prompt2Frame</h1>
             <p>Describe an animation in a sentence, get a video.</p>
           </div>
         )}

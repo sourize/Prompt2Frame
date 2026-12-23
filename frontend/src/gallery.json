@@ -1,42 +1,50 @@
 [
  {
-  "slug": "ball",
-  "prompt": "A ball bounces across the floor and changes colour each time it lands",
-  "seconds": 9.0,
+  "slug": "binary-search",
+  "prompt": "Show how binary search finds 23 in a sorted list of nine numbers",
+  "seconds": 22.7,
   "beats": [
    0.0,
    0.55,
-   1.11,
-   1.66,
-   2.22,
-   2.77,
-   3.32,
-   3.88,
-   4.43,
-   4.98,
-   5.54,
-   6.09,
-   6.65
+   1.37,
+   2.92,
+   4.47,
+   6.02,
+   7.57,
+   9.12,
+   10.68,
+   12.23,
+   13.78,
+   15.33,
+   16.88
   ],
-  "script": "from manim import *\nimport numpy as np\n\n# INK is the neutral line and text colour\nINK = BLACK\n\nclass Film(Scene):\n    def construct(self):\n        # colours to cycle through\n        colours = [RED, ORANGE, YELLOW, GREEN, TEAL, BLUE, PURPLE, PINK, GRAY]\n\n        # floor\n        floor_y = -3.0\n        floor = Line(\n            start=np.array([-6.5, floor_y, 0]),\n            end=np.array([6.5, floor_y, 0]),\n            color=INK,\n            stroke_width=6,\n        )\n        self.add(floor)\n\n        # ball parameters\n        radius = 0.5\n        start_x, end_x = -5, 5\n        total_time = 8          # seconds for the whole run\n        period = 2              # seconds per bounce\n        amplitude = 2.0         # height above the floor\n\n        t = ValueTracker(0)\n\n        def ball_pos():\n            s = t.get_value()\n            # horizontal linear motion (manual interpolation)\n            x = start_x + (end_x - start_x) * (s / total_time)\n            # time within current bounce\n            local = s % period\n            # vertical sinusoidal bounce (touches floor at start/end of each period)\n            y = floor_y + radius + amplitude * np.sin(np.pi * local / period)\n            return np.array([x, y, 0])\n\n        def ball_colour():\n            bounce_index = int(t.get_value() // period)\n            return colours[bounce_index % len(colours)]\n\n        ball = always_redraw(\n            lambda: Circle(\n                radius=radius,\n                color=INK,\n                fill_color=ball_colour(),\n                fill_opacity=1,\n                stroke_width=6,\n            ).move_to(ball_pos())\n        )\n        self.add(ball)\n\n        cue(\"A ball bounces across the floor and changes colour each time it lands\")\n        self.play(t.animate.set_value(total_time), run_time=total_time, rate_func=linear)\n\n        self.wait(1)"
+  "script": "# 1 Show a dark charcoal background, then fade in a row of nine numbered cells.\n# 2 Place low, high and mid markers above the appropriate cells and tint the mid cell yellow.\n# 3 Compare the mid value (28) > 23, move the high marker left, gray-out the mid cell.\n# 4 New mid (index 1) → tint yellow, compare 12 < 23, move low marker right, gray-out mid.\n# 5 New mid (index 2) → tint yellow, compare 17 < 23, move low marker right, gray-out mid.\n# 6 New mid (index 3) → tint yellow, value matches 23, tint green and glow.\n# 7 Hold the final picture.\n\nfrom manim import *\n\nclass Film(Scene):\n    def construct(self):\n\n        # 1. the sorted list\n        numbers = [5, 12, 17, 23, 28, 31, 38, 44, 50]\n        cells_v = cells(numbers, WHITE).scale(0.8)\n        cells_v.move_to(ORIGIN)\n        cue(\"Show how\")\n        self.play(FadeIn(cells_v, shift=0.3 * UP))\n        say(self, \"Sorted list of nine numbers\")\n\n        # markers\n        low_marker = Triangle().scale(0.2).rotate(PI).set_fill(WHITE, 1)\n        high_marker = Triangle().scale(0.2).rotate(PI).set_fill(WHITE, 1)\n        mid_marker = Circle(radius=0.15, fill_color=YELLOW, stroke_width=0)\n\n        # initial positions\n        low_idx, high_idx = 0, len(numbers) - 1\n        low_marker.move_to(cells_v[low_idx].get_top() + UP * 0.3)\n        high_marker.move_to(cells_v[high_idx].get_top() + UP * 0.3)\n        mid_idx = (low_idx + high_idx) // 2\n        mid_marker.move_to(cells_v[mid_idx].get_top() + UP * 0.3)\n\n        cue(\"binary search finds 23\")\n        self.play(FadeIn(low_marker, shift=0.2 * UP),\n                  FadeIn(high_marker, shift=0.2 * UP),\n                  FadeIn(mid_marker, shift=0.2 * UP))\n        self.play(tint(cells_v[mid_idx], YELLOW))\n        say(self, \"Initial low, high, mid\")\n\n        # 3. first comparison: 28 > 23\n        self.play(Indicate(cells_v[mid_idx], color=YELLOW))\n        self.wait(0.5)\n        # move high left\n        high_idx = mid_idx - 1\n        new_high_pos = cells_v[high_idx].get_top() + UP * 0.3\n        self.play(high_marker.animate.move_to(new_high_pos),\n                  tint(cells_v[mid_idx], GRAY))\n        say(self, \"28 > 23 → high = mid‑1\")\n\n        # 4. second mid\n        mid_idx = (low_idx + high_idx) // 2\n        self.play(mid_marker.animate.move_to(cells_v[mid_idx].get_top() + UP * 0.3))\n        self.play(tint(cells_v[mid_idx], YELLOW))\n        self.play(Indicate(cells_v[mid_idx], color=YELLOW))\n        self.wait(0.5)\n        # 12 < 23\n        low_idx = mid_idx + 1\n        new_low_pos = cells_v[low_idx].get_top() + UP * 0.3\n        self.play(low_marker.animate.move_to(new_low_pos),\n                  tint(cells_v[mid_idx], GRAY))\n        say(self, \"12 < 23 → low = mid+1\")\n\n        # 5. third mid\n        mid_idx = (low_idx + high_idx) // 2\n        self.play(mid_marker.animate.move_to(cells_v[mid_idx].get_top() + UP * 0.3))\n        self.play(tint(cells_v[mid_idx], YELLOW))\n        self.play(Indicate(cells_v[mid_idx], color=YELLOW))\n        self.wait(0.5)\n        # 17 < 23\n        low_idx = mid_idx + 1\n        new_low_pos = cells_v[low_idx].get_top() + UP * 0.3\n        self.play(low_marker.animate.move_to(new_low_pos),\n                  tint(cells_v[mid_idx], GRAY))\n        say(self, \"17 < 23 → low = mid+1\")\n\n        # 6. final mid\n        mid_idx = (low_idx + high_idx) // 2\n        self.play(mid_marker.animate.move_to(cells_v[mid_idx].get_top() + UP * 0.3))\n        self.play(tint(cells_v[mid_idx], YELLOW))\n        self.play(Indicate(cells_v[mid_idx], color=YELLOW))\n        self.wait(0.5)\n        # found 23\n        self.play(tint(cells_v[mid_idx], GREEN))\n        self.play(FadeIn(glow(cells_v[mid_idx], GREEN)))\n        say(self, \"23 found! \")\n\n        self.wait(1.5)"
  },
  {
-  "slug": "cube",
-  "prompt": "A cube spins slowly, then opens into its six faces",
-  "seconds": 9.0,
+  "slug": "web-request",
+  "prompt": "Follow a web request from a browser to a DNS server, then to a web server and back",
+  "seconds": 12.2,
   "beats": [
    0.0,
-   0.8,
-   1.6,
-   2.4,
-   4.0,
-   4.67,
-   5.33,
-   6.0,
-   6.67,
-   7.33
+   0.11,
+   0.23,
+   0.34,
+   0.46,
+   0.57,
+   0.69,
+   1.0,
+   1.58,
+   2.16,
+   2.74,
+   3.9,
+   4.4,
+   4.89,
+   5.39,
+   5.88,
+   7.0,
+   9.08
   ],
-  "script": "from manim import *\n\nclass Film(ThreeDScene):\n    def construct(self):\n        # colours for the six faces\n        face_colors = [RED, ORANGE, YELLOW, GREEN, TEAL, BLUE]\n\n        # --- step 1: draw a cube ---\n        cube = Cube(side_length=3, fill_opacity=0.8)\n        cube.set_fill(face_colors[0], opacity=0.8)   # main colour\n        cube.set_stroke(INK, width=6)\n        cube.move_to(ORIGIN)\n        self.add(cube)\n\n        # cue for the first part of the sentence\n        cue(\"A cube spins slowly\")\n        # spin the cube slowly (about the vertical axis)\n        self.play(\n            cube.animate.rotate(PI / 2, axis=UP),\n            run_time=4,\n            rate_func=linear,\n        )\n\n        # --- step 2: open into its six faces ---\n        cue(\"then opens into its six faces\")\n\n        # build the net of six squares (a common cube net)\n        size = 2\n        squares = VGroup(*[\n            Square(\n                side_length=size,\n                fill_color=col,\n                fill_opacity=0.8,\n                stroke_color=INK,\n                stroke_width=6,\n            )\n            for col in face_colors\n        ])\n\n        # position the net: central square plus four around, one extra on the right\n        squares[0].move_to(ORIGIN)                     # centre\n        squares[1].next_to(squares[0], UP, buff=0)     # top\n        squares[2].next_to(squares[0], DOWN, buff=0)   # bottom\n        squares[3].next_to(squares[0], LEFT, buff=0)   # left\n        squares[4].next_to(squares[0], RIGHT, buff=0)  # right\n        squares[5].next_to(squares[4], RIGHT, buff=0)  # extra right\n\n        # transform the 3‑D cube into the flat net\n        self.play(\n            Transform(cube, squares),\n            run_time=4,\n        )\n\n        self.wait(1)"
+  "script": "# 1 Show a browser card on the left, a DNS server card in the middle, a web server card on the right\n# 2 Arrow from browser to DNS, then arrow from DNS to web server\n# 3 Arrow back from web server to browser, browser turns green to show response\n# 4 Caption updates for each step\nfrom manim import *\n\nclass Film(Scene):\n    def construct(self):\n        # colours: INK is white on dark charcoal background\n        self.camera.background_color = \"#222222\"   # dark charcoal\n        INK = WHITE\n\n        # cards\n        browser = card(\"Browser\", INK, icon=\"browser\")\n        dns = card(\"DNS Server\", INK, icon=\"server\")\n        web = card(\"Web Server\", INK, icon=\"server\")\n        row(browser, dns, web, gap=4).scale(1.2)\n\n        # connections\n        to_dns = connect(browser, dns, \"DNS query\", INK, curve=0.5)\n        to_web = connect(dns, web, \"HTTP request\", INK, curve=0.5)\n        back = connect(web, browser, \"Response\", INK, curve=0.5)\n\n        # step 1: browser sends request to DNS\n        cue(\"Follow a web request from a browser\")\n        self.play(FadeIn(browser, shift=0.3 * UP), FadeIn(dns, shift=0.3 * UP), FadeIn(web, shift=0.3 * UP))\n        cue(\"to a DNS server\")\n        say(self, \"Browser asks DNS for the site\")\n        self.play(Create(to_dns))\n        send(self, browser, dns, \"lookup\", INK)\n\n        # step 2: DNS forwards to web server\n        cue(\"then to a web server\")\n        say(self, \"DNS points to the web server\")\n        self.play(Create(to_web))\n        send(self, dns, web, \"GET /\", INK)\n\n        # step 3: web server sends back response\n        cue(\"and back\")\n        say(self, \"Web server returns the page\")\n        self.play(Create(back))\n        self.play(tint(browser, GREEN))\n        send(self, web, browser, \"HTML\", INK)\n\n        self.wait(1.5)"
  },
  {
   "slug": "planets",
@@ -57,39 +65,6 @@
   "script": "from manim import *\nimport numpy as np\nimport math\n\nclass Film(Scene):\n    def construct(self):\n        sun = Circle(radius=0.45, color=ORANGE, fill_opacity=1, stroke_width=6)\n        self.add(sun)\n\n        params = [\n            (1.0, 0.13, RED, 2 * PI / 3, 0.0),\n            (1.5, 0.16, BLUE, 2 * PI / 5, PI / 2),\n            (2.0, 0.14, GREEN, 2 * PI / 7, PI),\n            (2.5, 0.19, PURPLE, 2 * PI / 10, 3 * PI / 2),\n        ]\n\n        orbits = VGroup()\n        for r, size, color, speed, phase in params:\n            o = Circle(radius=r, color=GRAY, stroke_width=2, stroke_opacity=0.4)\n            orbits.add(o)\n        self.add(orbits)\n\n        t = ValueTracker(0)\n\n        def where(i):\n            r, size, color, speed, phase = params[i]\n            s = t.get_value()\n            angle = speed * s + phase\n            return np.array([r * np.cos(angle), r * np.sin(angle), 0])\n\n        planets = VGroup()\n        for i in range(4):\n            p = always_redraw(\n                lambda i=i: Circle(radius=params[i][1], color=params[i][2],\n                                   fill_opacity=1, stroke_width=6).move_to(where(i))\n            )\n            planets.add(p)\n        self.add(planets)\n\n        cue(\"Four planets circle the sun, each at its own speed\")\n        self.play(t.animate.set_value(10), run_time=8, rate_func=linear)\n        self.wait(1)"
  },
  {
-  "slug": "hello-world",
-  "prompt": "Write \"hello world\" letter by letter, then make it wave",
-  "seconds": 7.0,
-  "beats": [
-   0.0,
-   0.27,
-   0.53,
-   0.8,
-   1.07,
-   1.33,
-   2.0,
-   3.0,
-   4.0,
-   5.0
-  ],
-  "script": "from manim import *\nimport numpy as np\n\n\nclass Film(Scene):\n    def construct(self):\n        # --- Write \"hello world\" letter by letter ---\n        cue('Write \"hello world\" letter by letter')\n        text = Text(\"hello world\", color=WHITE, font_size=96)\n        text.set_opacity(0)                     # start invisible\n        self.add(text)\n\n        letters = text.submobjects               # individual characters\n        # reveal each letter sequentially\n        self.play(\n            LaggedStart(\n                *[letter.animate.set_opacity(1) for letter in letters],\n                lag_ratio=0.2,\n            ),\n            run_time=2,\n        )\n\n        # --- Make it wave ---\n        cue(\"then make it wave\")\n        # remember the positions after the writing step\n        original_pos = [letter.get_center() for letter in letters]\n\n        t = ValueTracker(0)\n\n        def wave():\n            phase = 0.5  # phase shift between letters\n            for i, letter in enumerate(letters):\n                offset = 0.3 * np.sin(t.get_value() + i * phase)\n                letter.move_to(original_pos[i] + np.array([0, offset, 0]))\n            return VGroup(*letters)\n\n        wave_group = always_redraw(wave)\n\n        # replace the static text with the up‑dating wave group\n        self.play(ReplacementTransform(text, wave_group))\n        # animate one full sine period\n        self.play(t.animate.set_value(2 * PI), run_time=3, rate_func=linear)\n\n        self.wait(1)"
- },
- {
-  "slug": "bars",
-  "prompt": "Sort five bars from shortest to tallest",
-  "seconds": 5.0,
-  "beats": [
-   0.0,
-   0.53,
-   1.07,
-   2.0,
-   2.6,
-   3.2,
-   3.8
-  ],
-  "script": "from manim import *\n\nclass Film(Scene):\n    def construct(self):\n        # Define bar heights and colors\n        heights = [1, 3, 2, 5, 4]\n        colors = [RED, ORANGE, YELLOW, GREEN, TEAL]\n        # Positions for the bars\n        positions = [-2, -1, 0, 1, 2]\n        # Create bars\n        bars = []\n        for h, c, x in zip(heights, colors, positions):\n            bar = Rectangle(\n                width=0.8,\n                height=h,\n                fill_color=c,\n                fill_opacity=0.8,\n                stroke_width=6\n            ).shift(UP * h / 2).move_to([x, 0, 0])\n            bars.append(bar)\n        # Add bars to the scene\n        self.add(*bars)\n\n        # First swap: bars[1] (height 3) and bars[2] (height 2)\n        cue(\"Sort five bars\")\n        self.play(\n            bars[1].animate.move_to([positions[2], 0, 0]),\n            bars[2].animate.move_to([positions[1], 0, 0]),\n            run_time=1.5\n        )\n        self.wait(0.5)\n        # Update list order\n        bars[1], bars[2] = bars[2], bars[1]\n\n        # Second swap: bars[3] (height 5) and bars[4] (height 4)\n        cue(\"from shortest to tallest\")\n        self.play(\n            bars[3].animate.move_to([positions[4], 0, 0]),\n            bars[4].animate.move_to([positions[3], 0, 0]),\n            run_time=1.5\n        )\n        self.wait(0.5)\n\n        # End of animation\n        self.wait(1)"
- },
- {
   "slug": "pendulum",
   "prompt": "A pendulum swings back and forth, slowing down until it stops",
   "seconds": 9.0,
@@ -107,5 +82,38 @@
    6.55
   ],
   "script": "from manim import *\nimport numpy as np\n\nclass Film(Scene):\n    def construct(self):\n        # simple cue function (does nothing visually)\n        def cue(txt: str):\n            pass\n\n        # pendulum parameters\n        pivot = np.array([0, 2.5, 0])          # top point\n        length = 3.0                           # length of rod\n        bob_radius = 0.3\n        amp = PI / 3                           # 60 degrees\n        omega = 2 * PI                         # one oscillation per second\n        damping = 0.6\n\n        # time tracker\n        t = ValueTracker(0)\n\n        # angle as a function of time (piecewise: first 2 s no damping, then damping)\n        def theta(s):\n            if s < 2:\n                return amp * np.cos(omega * s)\n            else:\n                return amp * np.exp(-damping * (s - 2)) * np.cos(omega * (s - 2))\n\n        # bob position based on current time\n        def bob_pos():\n            th = theta(t.get_value())\n            return pivot + length * np.array([np.sin(th), -np.cos(th), 0])\n\n        # pendulum drawing (rod + bob)\n        pendulum = always_redraw(lambda: VGroup(\n            Line(pivot, bob_pos(), color=INK, stroke_width=6),\n            Circle(radius=bob_radius, color=INK, fill_color=RED,\n                   fill_opacity=1, stroke_width=6).move_to(bob_pos())\n        ))\n\n        # add to scene\n        self.add(pendulum)\n\n        # first cue: swing back and forth (no damping)\n        cue(\"A pendulum swings back and forth\")\n        self.play(t.animate.set_value(2), run_time=2, rate_func=linear)\n\n        # second cue: slowing down until it stops\n        cue(\"slowing down until it stops\")\n        self.play(t.animate.set_value(8), run_time=6, rate_func=linear)\n\n        self.wait(1)"
+ },
+ {
+  "slug": "bars",
+  "prompt": "Sort five bars from shortest to tallest",
+  "seconds": 8.9,
+  "beats": [
+   0.0,
+   0.27,
+   0.53,
+   1.0,
+   2.58,
+   4.16,
+   5.74
+  ],
+  "script": "# 1. Create five bars of different heights, placed side by side.\n# 2. Animate swapping them until they are in ascending order.\n# 3. End with the sorted bars visible.\n\nfrom manim import *\n\nclass Film(Scene):\n    def construct(self):\n        # initial unsorted bars\n        values = [5, 3, 4, 1, 2]\n        bars_group = bars(values)\n        # position bars in a row\n        row(bars_group, gap=0.8).scale(1.2)\n        order = list(bars_group)\n        # cue the action\n        cue(\"Sort five bars\")\n        self.play(FadeIn(bars_group, shift=0.3 * UP))\n        # perform bubble sort with visual swaps\n        n = len(order)\n        for i in range(n):\n            for j in range(n - i - 1):\n                # compare actual heights\n                if order[j].get_height() > order[j + 1].get_height():\n                    cue(\"from shortest to tallest\")\n                    self.play(swap(order[j], order[j + 1]), run_time=0.8)\n                    order[j], order[j + 1] = order[j + 1], order[j]\n        self.wait(1.5)"
+ },
+ {
+  "slug": "hello-world",
+  "prompt": "Write \"hello world\" letter by letter, then make it wave",
+  "seconds": 7.0,
+  "beats": [
+   0.0,
+   0.27,
+   0.53,
+   0.8,
+   1.07,
+   1.33,
+   2.0,
+   3.0,
+   4.0,
+   5.0
+  ],
+  "script": "from manim import *\nimport numpy as np\n\n\nclass Film(Scene):\n    def construct(self):\n        # --- Write \"hello world\" letter by letter ---\n        cue('Write \"hello world\" letter by letter')\n        text = Text(\"hello world\", color=WHITE, font_size=96)\n        text.set_opacity(0)                     # start invisible\n        self.add(text)\n\n        letters = text.submobjects               # individual characters\n        # reveal each letter sequentially\n        self.play(\n            LaggedStart(\n                *[letter.animate.set_opacity(1) for letter in letters],\n                lag_ratio=0.2,\n            ),\n            run_time=2,\n        )\n\n        # --- Make it wave ---\n        cue(\"then make it wave\")\n        # remember the positions after the writing step\n        original_pos = [letter.get_center() for letter in letters]\n\n        t = ValueTracker(0)\n\n        def wave():\n            phase = 0.5  # phase shift between letters\n            for i, letter in enumerate(letters):\n                offset = 0.3 * np.sin(t.get_value() + i * phase)\n                letter.move_to(original_pos[i] + np.array([0, offset, 0]))\n            return VGroup(*letters)\n\n        wave_group = always_redraw(wave)\n\n        # replace the static text with the up‑dating wave group\n        self.play(ReplacementTransform(text, wave_group))\n        # animate one full sine period\n        self.play(t.animate.set_value(2 * PI), run_time=3, rate_func=linear)\n\n        self.wait(1)"
  }
 ]

@@ -10,6 +10,7 @@ manim = pytest.importorskip("manim")
 sys.path.insert(0, str(Path(__file__).parents[1] / "src"))
 import check  # noqa: E402
 import kit  # noqa: E402
+import recipes  # noqa: E402
 import stage  # noqa: E402
 
 manim.config.media_dir = "/tmp/kit"
@@ -64,6 +65,13 @@ def test_a_wide_row_closes_its_gaps_first():
     assert kit.row(*cards, gap=5).width <= 12.41 and cards[0].height == pytest.approx(height)
 
 
+def test_symbols_have_natural_colours():
+    assert kit.icon("sun")[1].get_fill_color() == manim.YELLOW
+    assert kit.icon("rocket", manim.WHITE)[1].get_fill_color() == manim.RED
+    assert kit.icon("moon", manim.WHITE)[1].get_fill_color() == manim.WHITE
+    assert kit.icon("tree", manim.PURPLE)[1].get_fill_color() == manim.PURPLE
+
+
 def test_an_icon_keeps_two_tones():
     sun = kit.icon("sun", manim.YELLOW).set_color(manim.RED)
     assert len({part.get_fill_color().to_hex() for part in sun}) == 2
@@ -74,6 +82,22 @@ def test_arrows_stop_at_the_edges():
     arrow = kit.connect(a, b)
     assert a.get_right()[0] < arrow.get_left()[0] < arrow.get_right()[0] < b.get_left()[0]
     assert kit.connect(a, a).width >= 0
+
+
+def test_a_long_way_back_arches_over_the_middle():
+    a, b, c = kit.row(kit.card("One"), kit.card("Two"), kit.card("Three"), gap=2.5)
+    back = kit.connect(c, a, "reply", curve=0.6)
+    assert back[0].get_bottom()[1] >= b.get_top()[1] and back.label.get_bottom()[1] > back[0].point_from_proportion(0.5)[1]
+    under = kit.connect(a, c, "ask", curve=0.6)
+    assert under[0].get_top()[1] <= b.get_bottom()[1] and under.label.get_top()[1] < under[0].point_from_proportion(0.5)[1]
+
+
+def test_plain_cards_take_turns_with_colours():
+    kit.reset()
+    first = [kit.card("a").box.get_stroke_color(), kit.card("b", manim.WHITE).box.get_stroke_color()]
+    kit.reset()
+    assert first[0] != first[1] and kit.card("a").box.get_stroke_color() == first[0]
+    assert kit.card("c", manim.RED).box.get_stroke_color() == manim.RED
 
 
 def test_a_search_tree_reads_left_to_right():
@@ -159,6 +183,33 @@ self.play(Create(Square()), Wait(0))
 self.play(FadeIn(Dot(), run_time=0))
 ''')
     assert seconds > 2
+
+
+def test_a_flash_does_not_undo_a_new_colour():
+    play("""
+cell = cells([6])[0]
+self.play(tint(cell, GREEN), Indicate(cell, color=GREEN))
+self.play(cell.animate.shift(UP))
+random.seed(int(cell.box.get_stroke_color() == ManimColor(GREEN)))
+""")
+    import random
+
+    left = random.random()
+    random.seed(1)
+    assert left == random.random()
+
+
+@pytest.mark.parametrize("words, body", recipes.RECIPES)
+def test_every_recipe_draws(words, body):
+    seconds, _, critic = play(body)
+    assert 5 < seconds < 16 and critic.notes == []
+
+
+def test_recipes_fit_their_subjects():
+    assert "tree(" in recipes.recipe("Build a binary search tree from 8, 3, 10")
+    assert "square_on(" in recipes.recipe("Why is the Pythagorean theorem true?")
+    for other in ("Show how binary search finds 23", "Train a puppy", "A triangle spins", "A ball bounces"):
+        assert recipes.recipe(other) == ""
 
 
 def test_each_animation_keeps_its_own_speed():

@@ -33,6 +33,8 @@ export function Composer({ box, value, placeholder, busy, onChange, onSend, onSt
           value={value}
           maxLength={MAX}
           enterKeyHint="send"
+          name="prompt"
+          autoComplete="off"
           aria-label="Describe an animation"
           placeholder={placeholder}
           onChange={(e) => onChange(e.target.value.replace(/\n/g, " "))}

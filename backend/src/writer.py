@@ -10,6 +10,8 @@ from pathlib import Path
 
 import httpx
 
+from .recipes import recipe
+
 FRIENDLY = {"hard-drives": "server", "globe": "earth", "drop": "water", "device-mobile": "phone", "phone": "call", "envelope": "email"}
 ICONS = [FRIENDLY.get(n, n) for n in json.loads(Path(__file__).with_name("icons.json").read_text())]
 log = logging.getLogger("prompt2frame")
@@ -42,7 +44,7 @@ THE KIT. These parts look right and place themselves. Use them before drawing fr
 - cells([values], color) joined squares for lists and memory. bars([values]) bars on a floor with value labels. Both give a VGroup: thing[i] is one with its label.
 - swap(a, b) an animation: two bars or cells trade places. tint(x, color, run_time=0.6) an animation: recolour a card, cell, bar or node and keep its text readable. Tint to GREEN for found or done, YELLOW for looking at, GRAY for ruled out.
 - row(a, b, c, gap=1) and column(...) lay things out in the middle and fit them. place(x, "left") moves x to center, left, right, top, bottom, top left, top right, bottom left, bottom right, far left or far right, and shrinks it to fit.
-- connect(a, b, "label", color, curve=0) an arrow between the edges of two things. It must not cross a third thing: go through it in two arrows, or use curve=1. Make it after both are in place. For a there-and-back pair, give both curve=0.6. send(self, a, b, "text", color) plays a small message travelling from a to b.
+- connect(a, b, "label", color, curve=0) an arrow between the edges of two things. With curve, a long one arches over what stands between. Make it after both are in place. For a there-and-back pair, give both curve=0.6. send(self, a, b, "text", color) plays a small message travelling from a to b.
 - tree([(parent, child), ...]) and network([names], [(a, b), ...], layout="circle" or "row" or {{name: (x, y)}}) circles joined by lines: g.vertices[name], g.edges[(a, b)]. To build one up, make the whole thing first, then Create its parts in order.
 - chart([x0, x1], [y0, y1], "x name", "y name", width=10, height=4.6) quiet axes. Then axes.plot(lambda x: ..., color=BLUE) and axes.c2p(x, y). The y range must hold the whole curve.
 - square_on(p, q, shape, "a²", color) a labelled square on the side from p to q, pointing away from the shape. For a right triangle use legs of 1.5 and 2 so three squares fit.
@@ -53,7 +55,7 @@ LAYOUT
 - Place labels with next_to, and group them with what they name so they move together. FadeOut what a step no longer needs before new things take its place.
 
 LOOK
-- Colours: RED ORANGE YELLOW GREEN TEAL BLUE PURPLE PINK GRAY. INK is the text and line colour, PAPER the background, which is already set. One main colour, one for contrast, GRAY for the rest, unless the sentence names colours. Give the same thing the same colour all through.
+- Colours: RED ORANGE YELLOW GREEN TEAL BLUE PURPLE PINK GRAY. INK is the text and line colour, PAPER the background, which is already set: never draw a rectangle for it. Give every card, cell, icon and shape one of these, not WHITE or INK. One main colour, one for contrast, GRAY for the rest, unless the sentence names colours. Give the same thing the same colour all through.
 - Shapes: fill_opacity 0.9 to 1 with stroke_width 0, or a stroke of 5 or more. Text 24 to 40. No tiny details.
 - Motion: smooth, with one focus at a time. FadeIn(x, shift=0.3 * UP), GrowFromCenter, Create, LaggedStart(*[...], lag_ratio=0.15), Transform, MoveAlongPath, Indicate. Moves that belong together play together. Flat colour changes alone are dull: move, grow, connect or build something in every step.
 - Outdoors or in space, start with back = scenery("day") and self.add(back). Kinds: day, sunset, night, sea, night sea, space, desert, snow. To change it: self.play(Transform(back, scenery("night"))). Its ground is at y = -1.7: stand(x, 3) puts a thing on it at x = 3. Give things that stand side by side at least their own width of room. The sun and moon move in the sky and set by fading out. Never use scenery behind a diagram.
@@ -136,6 +138,12 @@ class Declined(Exception):
 def messages(prompt: str, ground: str, previous: tuple[str, str] | None = None, failure: tuple[str, str] | None = None):
     out = [{"role": "system", "content": STYLE.format(icons=", ".join(ICONS))}]
     ask = f"{GROUNDS[ground]}\n\nThe sentence:\n{prompt}"
+    if pattern := recipe(prompt):
+        ask += (
+            f"\n\nA pattern known to work for this subject, as the body of construct():\n{pattern}\n\n"
+            "Follow how it draws and moves things. Change names, values and steps to fit the sentence, and add the cues. "
+            "If the sentence is about something else, ignore the pattern."
+        )
     if previous:
         ask = (
             f"{GROUNDS[ground]}\n\nThis script made the last film, for:\n{previous[0]}\n\n{previous[1]}\n\n"
@@ -156,7 +164,8 @@ def extract(text: str) -> str:
     if declined := re.match(r"NO:\s*(.+)", text):
         raise Declined(declined[1].strip()[:200])
     fenced = re.search(r"```(?:python)?\s*\n(.*?)(?:```|$)", text, re.S)
-    return (fenced[1] if fenced else text).strip()
+    # The font has no emoji, so one would be drawn as an empty box.
+    return re.sub("[\u2600-\u27bf\ufe0f\U0001f000-\U0001faff]", "", fenced[1] if fenced else text).strip()
 
 
 class Writer:

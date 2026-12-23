@@ -38,7 +38,7 @@ export function Examples({ films, ground, still, onOpen }: Props) {
         <li key={film.slug}>
           <button type="button" onClick={() => onOpen(film)} onPointerEnter={(e) => e.pointerType === "mouse" && pick(i)} onFocus={() => pick(i)}>
             <span className="frame">
-              <img src={`${film.poster}-${ground}.webp`} alt="" width={640} height={360} />
+              <img src={`${film.poster}-${ground}.webp`} alt="" width={640} height={360} loading={i > 1 ? "lazy" : undefined} />
               {i === active && (
                 <video
                   key={ground}

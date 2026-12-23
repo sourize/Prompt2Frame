@@ -23,6 +23,18 @@ ALIASES = {
     "bike": "bicycle", "chart": "chart-line-up", "pin": "map-pin", "box": "package", "people": "users", "virus particle": "virus",
 }  # fmt: skip
 
+# What a symbol is painted when a script leaves the colour out, or leaves it in the ink colour.
+NATURAL = {
+    "YELLOW": "sun star lightbulb lightning crown trophy key smiley cloud-lightning bank",
+    "GREEN": "leaf plant tree tree-evergreen money check-circle battery-full recycle shield-check thumbs-up",
+    "ORANGE": "fire cat carrot hard-drives storefront basketball package flame dog",
+    "RED": "rocket heart heartbeat bomb x-circle warning battery-low target apple-logo parachute magnet",
+    "PINK": "flower brain butterfly gift",
+    "TEAL": "fish wind database cpu globe",
+    "GRAY": "mountains gear factory wrench hammer anchor engine trash skull",
+}
+PALE = "cloud cloud-rain moon star snowflake ghost tooth egg soccer-ball dice-five skull bird envelope".split()
+
 # Where place() can put things, as centre and room. The bands above and below belong to title and say.
 SPOTS = {
     "center": (0, 0, 12.4, 5.2), "left": (-3.4, 0, 5.8, 5.2), "right": (3.4, 0, 5.8, 5.2), "top": (0, 1.5, 12.4, 2.3), "bottom": (0, -1.5, 12.4, 2.3),
@@ -31,6 +43,21 @@ SPOTS = {
 }  # fmt: skip
 
 NAMES = "title say icon card cells bars swap row column place connect send network tree chart square_on scenery stand tint glow".split()
+
+
+_seen: dict = {"cards": 0, "routes": {}}
+
+
+def reset() -> None:
+    """Forget the last run. The rehearsal and the take must come out the same."""
+    _seen.update(cards=0, routes={})
+
+
+def _hue(color, turn: int = 0):
+    """Models often leave parts in the ink colour. Those take the next house colour instead."""
+    if color is not None and m.ManimColor(color) != m.WHITE:
+        return color
+    return (m.BLUE, m.ORANGE, m.TEAL, m.PURPLE, m.GREEN, m.PINK)[turn % 6]
 
 
 def _mix(color, amount: float):
@@ -128,7 +155,8 @@ def icon(name, color=None, size=1.8):
         if not close:
             raise ValueError(f"There is no icon '{name}'. Draw it from shapes instead.")
         key = close[0]
-    color = m.BLUE if color is None else color
+    if color is None or (m.ManimColor(color) == m.WHITE and key not in PALE):
+        color = getattr(m, next((hue for hue, names in NATURAL.items() if key in names.split()), "BLUE"))
     layers, tones = [], []
     for opacity, points in ICONS[key]:
         flat = np.array(points).reshape(-1, 2)
@@ -141,7 +169,8 @@ def icon(name, color=None, size=1.8):
 
 def card(words="", color=None, icon=None, width=None, height=None):
     """A rounded box with a label, and an icon above it if one is named."""
-    color = m.BLUE if color is None else color
+    color = _hue(color, _seen["cards"])
+    _seen["cards"] += 1
     label = _text(words, 30, width=(width - 0.5) if width else 3.4) if str(words).strip() else None
     parts = [globals()["icon"](icon, color, 1.1)] if icon else []
     inner = m.VGroup(*parts, *([label] if label else [])).arrange(m.DOWN, buff=0.22)
@@ -156,7 +185,7 @@ def cells(values, color=None, size=None):
     size = size or min(1.25, 12 / max(len(values), 1))
     out = m.VGroup()
     for v in values:
-        box = _paint(m.RoundedRectangle(width=size, height=size, corner_radius=0.12), m.BLUE if color is None else color)
+        box = _paint(m.RoundedRectangle(width=size, height=size, corner_radius=0.12), _hue(color))
         label = _text(v, 34 * size / 1.25, width=size * 0.75).move_to(box)
         out.add(Part(box, label, label=label))
     return out.arrange(m.RIGHT, buff=0.1)
@@ -251,16 +280,23 @@ def connect(a, b, words="", color=None, curve=0.0, gap=0.15, arrow=True):
     """An arrow from the edge of a to the edge of b, with an optional label beside it."""
     color = m.GRAY if color is None else color
     start, end = _edge(a, _middle(b), gap), _edge(b, _middle(a), gap)
+    # A long curve back would cut through whatever stands between, so it leaves from the top or bottom and arches over.
+    if curve and abs(end[0] - start[0]) > 4.5 and isinstance(a, m.Mobject) and isinstance(b, m.Mobject):
+        up = m.UP if (end[0] < start[0]) == (curve > 0) else m.DOWN
+        start, end = (x.get_critical_point(up) + gap * up for x in (a, b))
+        curve = np.sign(curve) * max(abs(curve), 1.3 if up is m.UP else 1.1)
     if np.linalg.norm(end - start) < 0.05:
         end = start + np.array([0.05, 0, 0])
     line = m.ArcBetweenPoints(start, end, angle=curve or 1e-4, color=color, stroke_width=5)
+    _seen["routes"][id(a), id(b)] = (a, b, line.copy())
     if arrow:
         line.add_tip(tip_length=0.24, tip_width=0.24)
     if not str(words).strip():
         return line
     along = end - start
     side = np.array([-along[1], along[0], 0]) / np.linalg.norm(along)
-    if side[1] < 0 or (abs(side[1]) < 1e-6 and side[0] < 0):
+    # On the outside of a curve, or above a straight line.
+    if curve > 0 or (not curve and (side[1] < 0 or (abs(side[1]) < 1e-6 and side[0] < 0))):
         side = -side
     label = _text(words, 24, width=max(np.linalg.norm(along) * 0.95, 1.2) if abs(along[0]) > abs(along[1]) else None)
     away = abs(side[0]) * label.width / 2 + abs(side[1]) * label.height / 2 + 0.15
@@ -278,9 +314,11 @@ def send(scene, a, b, words="", color=None, run_time=1.0):
         dot = m.VGroup(box, text.move_to(box))
     else:
         dot = glow(m.Dot(radius=0.13, color=color), color)
-    dot.move_to(start).set_z_index(5)
+    # Along the arrow, if there is one from a to b.
+    _, _, path = _seen["routes"].get((id(a), id(b)), (a, b, m.Line(start, end)))
+    dot.move_to(path.get_start()).set_z_index(5)
     scene.play(m.FadeIn(dot, scale=0.4), run_time=0.25)
-    scene.play(dot.animate.move_to(end), run_time=run_time)
+    scene.play(m.MoveAlongPath(dot, path), run_time=run_time)
     scene.play(m.FadeOut(dot, scale=0.4), run_time=0.25)
 
 
@@ -315,7 +353,7 @@ def network(nodes, edges=(), layout="circle", color=None, arrow=False):
     else:
         turn = [np.pi / 2 - 2 * np.pi * i / len(nodes) for i in range(len(nodes))]
         points = {n: np.array([2.9 * np.cos(t), 2.1 * np.sin(t), 0]) for n, t in zip(nodes, turn, strict=True)}
-    return Network(points, edges, m.BLUE if color is None else color, radius, arrow)
+    return Network(points, edges, _hue(color), radius, arrow)
 
 
 def tree(edges, color=None, root=None):
@@ -358,7 +396,7 @@ def tree(edges, color=None, root=None):
     middle = (np.max(list(points.values()), axis=0) + np.min(list(points.values()), axis=0)) / 2
     radius = min(0.5, dy * 0.36, max(dx * 0.44, 0.25))
     kept = [(a, b) for a, b in edges if a in points and b in points]
-    return Network({n: p - middle for n, p in points.items()}, kept, m.BLUE if color is None else color, radius, False)
+    return Network({n: p - middle for n, p in points.items()}, kept, _hue(color), radius, False)
 
 
 def chart(x_range, y_range, x_label="", y_label="", width=10.0, height=4.6):
@@ -374,6 +412,7 @@ def chart(x_range, y_range, x_label="", y_label="", width=10.0, height=4.6):
 
     look = {"color": m.GRAY, "stroke_width": 3, "include_ticks": False, "tip_width": 0.18, "tip_height": 0.18}
     axes = m.Axes(x_range=steps(x_range), y_range=steps(y_range), x_length=width, y_length=height, axis_config=look)
+    axes.num_sampled_graph_points_per_tick = 60  # The usual 10 makes a wave lopsided.
     if str(x_label).strip():
         axes.add(_text(x_label, 24, m.GRAY).next_to(axes.x_axis.get_end(), m.DOWN, buff=0.25).shift(0.3 * m.LEFT))
     if str(y_label).strip():

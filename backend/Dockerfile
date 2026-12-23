@@ -11,8 +11,11 @@ RUN apt-get update \
   && useradd --uid 1000 --create-home app
 COPY --from=build /venv /venv
 ENV PATH=/venv/bin:$PATH PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
-COPY fonts/*.ttf /usr/share/fonts/geist/
-RUN fc-cache -f && python -m compileall -q /venv
+# Kept as text, because Hugging Face refuses plain binary files in a push.
+COPY fonts/*.b64 /tmp/fonts/
+RUN mkdir -p /usr/share/fonts/geist \
+  && for f in /tmp/fonts/*.b64; do base64 -di "$f" > "/usr/share/fonts/geist/$(basename "$f" .b64)"; done \
+  && rm -r /tmp/fonts && fc-cache -f && fc-list | grep -q "Geist" && python -m compileall -q /venv
 WORKDIR /app
 COPY src src
 USER app

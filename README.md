@@ -2,7 +2,7 @@
 
 Describe an animation in a sentence, get a video. Then ask for changes.
 
-![A cube opened into its six faces, from one of the example films](frontend/public/og.png)
+![Cards for a browser, a DNS server and a web server, joined by arrows, from one of the example films](frontend/public/og.png)
 
 It works like a chat. Your prompt is a message and the film is the reply. The words of your message brighten as their part of the film plays. While a film is being drawn, you see the newest real frame, not a spinner. "Make the lines purple" changes the last film.
 
@@ -10,7 +10,7 @@ A language model writes a [Manim](https://www.manim.community) script for the se
 
 ## How a film is made
 
-1. **Write.** A model on Groq plans the film and writes the script. It works with a small [drawing kit](backend/src/kit.py): labelled cards, arrows that stop at the edges, bars, trees, charts, captions, outdoor scenery and 144 icons. Models are good at deciding what to show and poor at coordinates, so the kit does the coordinates.
+1. **Write.** A model on Groq plans the film and writes the script. It works with a small [drawing kit](backend/src/kit.py): labelled cards, arrows that stop at the edges, bars, trees, charts, captions, outdoor scenery and 144 icons. Models are good at deciding what to show and poor at coordinates, so the kit does the coordinates. For eight subjects models draw badly, such as neural networks, search trees and rockets, a short [worked pattern](backend/src/recipes.py) goes along with the sentence.
 2. **Check.** `check.py` parses the script and allows only listed names, attributes and syntax.
 3. **Rehearse.** The script runs once at 6 frames a second without drawing anything. This finds crashes in about a second. It also finds pictures that stand still, text on top of text and shapes outside the frame, and works out how to frame the picture so it fills the screen.
 4. **Draw.** The script runs again at 1920x1080 and 30 frames a second, straight into one video encoder. Frames are sent to the browser as they are drawn.
@@ -48,16 +48,16 @@ The first version searched the script for forbidden words and ran it with the se
 
 ## How well it works
 
-`tests/bench.py` runs 12 fixed sentences against the real models, on 2 CPUs and 2 GB of memory.
+The first table is from `tests/bench.py`: 12 fixed sentences against the real models, on 2 CPUs and 2 GB of memory. It was measured **before** the drawing kit, the worked patterns and the look at the end were added. The full run has not been repeated since, because it uses a large part of a day's free quota.
 
-| | December 2026 |
+| | December 2026, before the kit |
 | --- | --- |
 | Came back as a film | 12 of 12 |
 | On the first script | 9 of 12 |
 | Middle wait, sentence to film | 13.7 seconds |
 | Showed the right thing, judged by eye | 9 of 12 |
 
-This is one run, and models vary: the run before it, with a slightly older prompt, gave 11 films, 8 of them right. The wording for follow-up messages has changed since, and that was only tried by hand. The three weak films were a muddled triangle proof, a Pythagoras title sitting on a square, and a cube that opened and then closed again.
+What is known about the current version comes from single runs of harder sentences, looked at by eye. Diagrams, sorting and searching improved most. Films now take longer, often 20 to 40 seconds, because they are larger and are checked at the end. The backup model is clearly weaker than the first one.
 
 There is no fair "before" to compare with. The first version asked for a model that Groq has since switched off, so today it makes nothing.
 
@@ -92,13 +92,6 @@ The backend tests run inside the production image. The exact command is in [chec
 
 **Backend.** Any host that runs a Docker container on x86-64 will do. It was built for a Hugging Face Space, and `backend/` is the whole Space. Set `GROQ_API_KEY` and `PROXY_SECRET` as secrets. Then open `/health`: `ok` must be `true`, and `walls` shows which locks are on.
 
-Hugging Face refuses plain binary files in a push, and the fonts are binary. Once, inside `backend/`:
-
-```sh
-git lfs install --local
-echo "*.ttf filter=lfs diff=lfs merge=lfs -text" >> .git/info/attributes
-```
-
 **Frontend.** On Vercel, with `frontend` as the root directory.
 
 | Variable | For |
@@ -124,6 +117,7 @@ backend/src/check.py      what a script may contain
 backend/src/lockdown.py   what the render process gives up
 backend/src/stage.py      the render process: rehearsal, critic, drawing
 backend/src/kit.py        the ready-made parts scripts draw with
+backend/src/recipes.py    worked patterns for hard subjects
 backend/src/writer.py     the instructions, the writers and the reviewer
 backend/src/jobs.py       the queue, retries and word timing
 backend/src/app.py        routes and limits
