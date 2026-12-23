@@ -1,144 +1,128 @@
 # Prompt2Frame
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![FastAPI](https://img.shields.io/badge/Backend-FastAPI-009688?logo=fastapi)](https://fastapi.tiangolo.com)
-[![React](https://img.shields.io/badge/Frontend-React-61DAFB?logo=react)](https://reactjs.org)
-[![Manim](https://img.shields.io/badge/Engine-Manim-ecec4f?logo=python)](https://github.com/ManimCommunity/manim)
-[![Groq](https://img.shields.io/badge/AI-Groq-f55036?logo=groq)](https://groq.com)
+Describe an animation in a sentence, get a video. Then ask for changes.
 
-**Prompt2Frame** transforms natural language descriptions into 2D mathematical animations using AI-powered Manim code generation. Describe what you want in plain English—"a red circle morphing into a blue square"—and the system handles prompt enrichment, code generation, validation, rendering, and caching.
+![Cards for a browser, a DNS server and a web server, joined by arrows, from one of the example films](frontend/public/og.png)
 
----
+It works like a chat. Your prompt is a message and the film is the reply. The words of your message brighten as their part of the film plays. While a film is being drawn, you see the newest real frame, not a spinner. "Make the lines purple" changes the last film.
 
-## Architecture
+A language model writes a [Manim](https://www.manim.community) script for the sentence. That script is code nobody has read, written because a stranger asked for it. Running it safely is most of the work here.
 
-A separated frontend-backend architecture with an optional Vercel serverless proxy layer for secure Hugging Face Spaces access.
+## How a film is made
 
-```
-prompt2frame/
-├── backend/                         # Python/FastAPI service
-│   ├── src/
-│   │   ├── app.py                   # FastAPI app, routes, middleware, CORS
-│   │   ├── config.py                # Pydantic-validated settings (env)
-│   │   ├── generator.py             # Groq LLM → Manim code generation
-│   │   ├── executor.py              # Manim subprocess rendering + ffmpeg
-│   │   ├── prompt_expander.py       # LLM-based prompt enrichment
-│   │   ├── validation.py            # Input sanitization, code security
-│   │   ├── cache.py                 # In-memory prompt + filesystem video cache
-│   │   ├── rate_limiter.py          # Sliding-window per-IP rate limiting
-│   │   ├── circuit_breaker.py       # Circuit breaker for Groq API
-│   │   ├── errors.py                # Structured error responses w/ correlation IDs
-│   │   ├── templates.py             # Static Manim templates + smart template functions
-│   │   └── template_helpers.py      # Parameter extraction for template customization
-│   ├── media/videos/                # Generated video storage
-│   ├── Dockerfile
-│   ├── requirements.txt
-│   └── .env.example
-│
-├── frontend/                        # React 18 + Vite + TypeScript
-│   ├── api/                         # Vercel serverless proxy functions
-│   │   ├── generate.js              # Proxies /generate with HF_TOKEN
-│   │   └── media.js                 # Proxies video streams securely
-│   └── src/
-│       ├── components/              # Header, SearchInterface, SuggestedQuestions
-│       ├── pages/Index.tsx          # Main page (particle bg, footer, header)
-│       └── lib/                     # Utilities
-│
-└── README.md
-```
+1. **Write.** A model on Groq plans the film and writes the script. It works with a small [drawing kit](backend/src/kit.py): labelled cards, arrows that stop at the edges, bars, trees, charts, captions, outdoor scenery and 144 icons. Models are good at deciding what to show and poor at coordinates, so the kit does the coordinates. For eight subjects models draw badly, such as neural networks, search trees and rockets, a short [worked pattern](backend/src/recipes.py) goes along with the sentence.
+2. **Check.** `check.py` parses the script and allows only listed names, attributes and syntax.
+3. **Rehearse.** The script runs once at 6 frames a second without drawing anything. This finds crashes in about a second. It also finds pictures that stand still, text on top of text and shapes outside the frame, and works out how to frame the picture so it fills the screen.
+4. **Draw.** The script runs again at 1920x1080 and 30 frames a second, straight into one video encoder. Frames are sent to the browser as they are drawn.
+5. **Look.** A second model, one that can see, gets four moments of the finished film and the sentence. If something is clearly wrong, the film is made once more with that note.
 
-## Tech Stack
+A script that fails at any step goes back to the writer with the reason, up to twice. The visitor sees the reason too. If the second version does not work out, the first one is shown.
 
-| Layer | Technology |
-|-------|-----------|
-| **Backend** | Python 3.10+, FastAPI, Manim Community v0.17.3, Groq SDK (llama-3.3-70b-versatile) |
-| **Frontend** | React 18, Vite, TypeScript, Tailwind CSS, Framer Motion, shadcn/ui, TanStack Query |
-| **Deployment** | Vercel (frontend + proxy), Hugging Face Spaces / Railway / Render (backend) |
-| **Infrastructure** | FFmpeg, uvicorn, gunicorn, Docker |
+The script calls `cue("...")` with the words each step shows, which is how the words of your message get their timing. The browser asks for progress every 600 ms. Asking for the same sentence again returns the same film and costs nothing.
 
-## Key Features
+## Running code nobody has read
 
-- **AI Code Generation**: Groq-powered Manim code generation with multi-stage prompting (intent analysis → code generation), syntax validation via AST parsing, and a self-healing loop that feeds render errors back to the LLM
-- **Self-Healing Pipeline**: If Manim rendering fails, the error + broken code are sent back to the LLM for automatic correction (up to 2 retries)
-- **Two-Tier Caching**: In-memory LRU cache for prompt expansions (24h TTL, 100 entries) + filesystem video cache with metadata tracking (7-day TTL)
-- **Smart Prompt Expansion**: Short prompts (<200 chars) are enriched with spatial/timing context via LLM; detailed prompts pass through unchanged
-- **Security**: Input sanitization (null bytes, control chars), dangerous pattern blocking (file I/O, network, subprocess), code security validation before execution, IP spoofing protection (X-Forwarded-For takes last entry)
-- **Resilience**: Circuit breaker for Groq API (5 failures → 60s cooldown), sliding-window rate limiting (5 req/min, 20 req/hr per IP), CPU/memory/concurrency resource guard
-- **Animation Templates**: 13 pre-built Manim templates (bounce, pendulum, neural network, spiral, heart, etc.) with smart parameter extraction for color/shape customization
-- **Secure Proxy**: Vercel serverless functions inject `Authorization: Bearer <HF_TOKEN>` server-side, never exposing tokens to the client
+There are two walls. Each is tested without relying on the other.
 
-## Setup
+**Before it runs:** an allowlist over the parsed code. A script can use Manim shapes and animations, `np`, `math` and `random`, and nothing it was not given. It cannot import anything else, touch a name that starts with an underscore, open a file, or call `eval`. Size and number limits apply.
 
-### Prerequisites
+**While it runs:** a separate process that gives things up before it sees the script.
 
-- Python 3.10+
-- Node.js 18+
-- FFmpeg (in system PATH)
-- Groq API key (free at https://console.groq.com)
+| It cannot | Because |
+| --- | --- |
+| Read an API key | It starts with an empty environment, and the server's memory and `/proc` entry are closed to it |
+| Use the network | seccomp refuses sockets |
+| Start a program | seccomp refuses `fork` and `exec`, and the image has no compiler, curl or git |
+| Read or write other files | Landlock allows system libraries and its own job folder |
+| Run for ever or fill the disk | Limits on CPU, memory, file size and open files, plus a two minute clock |
 
-### Backend
+The process handles one film and is thrown away. If either lock is missing, nothing is drawn. Landlock depends on the host's kernel, so the owner can choose to go without it by setting `ALLOW_NO_LANDLOCK=1`. `/health` shows which locks are on.
 
-```bash
+`tests/test_lockdown.py` tries 16 attacks from inside. With the walls removed, 15 of them succeed. With them, none do.
+
+**Around it:** the browser only talks to `api/studio.js`, which forwards four exact routes and keeps every token on the server. Each visitor gets 5 films in 10 minutes and 10 a day. The queue holds 6. The server stops calling models after 250 calls a day. Films are kept for a day.
+
+### What this replaced
+
+The first version searched the script for forbidden words and ran it with the server's own environment. A script that read `/proc/self/environ` through numpy passed that check, and the API key came back in the error message. That was reproduced with a fake key before the rewrite.
+
+## How well it works
+
+The first table is from `tests/bench.py`: 12 fixed sentences against the real models, on 2 CPUs and 2 GB of memory. It was measured **before** the drawing kit, the worked patterns and the look at the end were added. The full run has not been repeated since, because it uses a large part of a day's free quota.
+
+| | December 2026, before the kit |
+| --- | --- |
+| Came back as a film | 12 of 12 |
+| On the first script | 9 of 12 |
+| Middle wait, sentence to film | 13.7 seconds |
+| Showed the right thing, judged by eye | 9 of 12 |
+
+What is known about the current version comes from single runs of harder sentences, looked at by eye. Diagrams, sorting and searching improved most. Films now take longer, often 20 to 40 seconds, because they are larger and are checked at the end. The backup model is clearly weaker than the first one.
+
+There is no fair "before" to compare with. The first version asked for a model that Groq has since switched off, so today it makes nothing.
+
+## Run it
+
+You need Docker, Node 22 or newer, and a free [Groq key](https://console.groq.com/keys).
+
+```sh
 cd backend
-python -m venv venv && source venv/bin/activate  # or venv\Scripts\activate on Windows
-pip install -r requirements.txt
-cp .env.example .env
-# Edit .env: set GROQ_API_KEY, PORT=5000, ALLOWED_ORIGINS=http://localhost:5173
-uvicorn src.app:app --reload --port 5000
+cp .env.example .env          # then put your key in .env
+docker build -t prompt2frame .
+docker run --rm -p 7860:7860 --env-file .env prompt2frame
 ```
 
-### Frontend
-
-```bash
+```sh
 cd frontend
-npm install
-cp .env.example .env
-# Edit .env: set VITE_BACKEND_URL=http://localhost:5000
+npm ci
 npm run dev
 ```
 
-### Production (Vercel + Hugging Face Spaces)
+The render process needs Linux on x86-64, so the backend runs in Docker even in development.
 
-1. Deploy backend to Hugging Faces Spaces (or Railway/Render)
-2. Set `VITE_BACKEND_URL` to your HF Space URL in Vercel environment variables
-3. If the Space is private, set `HF_TOKEN` in Vercel secrets
-4. The `api/` proxy functions automatically attach the token to each request
+### Tests
 
-## API
-
-| Endpoint | Method | Description |
-|----------|--------|-------------|
-| `/` | GET | Service status + docs link |
-| `/health` | GET | Comprehensive health check (Groq, FFmpeg, disk, cache, circuit breaker) |
-| `/ready` | GET | Kubernetes readiness probe (200 if operational, 503 otherwise) |
-| `/metrics` | GET | App and system metrics (requests, CPU, memory, disk) |
-| `/generate` | POST | Generate animation from prompt |
-| `/media/videos/{path}` | GET | Static file serving for generated videos |
-
-### POST /generate
-
-```json
-{
-  "prompt": "A red circle transforming into a blue square",
-  "quality": "m",
-  "timeout": 150
-}
+```sh
+cd frontend && npm run lint && npm test && npm run build
 ```
 
-Response:
-```json
-{
-  "videoUrl": "/media/videos/<run_id>/output.mp4",
-  "renderTime": 12.34,
-  "codeLength": 892,
-  "expandedPrompt": "...",
-  "generationMethod": "ai"
-}
+The backend tests run inside the production image. The exact command is in [check.yml](.github/workflows/check.yml), and none of them call a model.
+
+## Deploy
+
+**Backend.** Any host that runs a Docker container on x86-64 will do. It was built for a Hugging Face Space, and `backend/` is the whole Space. Set `GROQ_API_KEY` and `PROXY_SECRET` as secrets. Then open `/health`: `ok` must be `true`, and `walls` shows which locks are on.
+
+**Frontend.** On Vercel, with `frontend` as the root directory.
+
+| Variable | For |
+| --- | --- |
+| `PROXY_SECRET` | The same long random string as the backend. Without it, all visitors share one limit |
+| `HF_TOKEN` | Only if the Space is private. A read token for that Space |
+| `BACKEND_URL` | Only if the backend is not the default Space |
+
+Do not start any of these names with `VITE_`. Vite would allow them into the public bundle.
+
+## Limits worth knowing
+
+- The models still get some films wrong, geometry most of all. The look at the end catches many of those, not all.
+- One film is drawn at a time, and jobs live in memory. A restart forgets them.
+- The free Groq quota is 200,000 tokens a day for each model. That is roughly 40 scripts a day from the best model and 40 to 50 from its backup, for all visitors together.
+- Scripts have no LaTeX. Maths is written with Unicode.
+- A sleeping free host takes a minute or more to wake. The page says so and sends the sentence when it is up.
+
+## Layout
+
+```
+backend/src/check.py      what a script may contain
+backend/src/lockdown.py   what the render process gives up
+backend/src/stage.py      the render process: rehearsal, critic, drawing
+backend/src/kit.py        the ready-made parts scripts draw with
+backend/src/recipes.py    worked patterns for hard subjects
+backend/src/writer.py     the instructions, the writers and the reviewer
+backend/src/jobs.py       the queue, retries and word timing
+backend/src/app.py        routes and limits
+frontend/api/studio.js    the only way in from the browser
+frontend/src/             the page
 ```
 
-## Known Constraints
-
-- Free-tier HF Spaces: 0.1 CPU, 2 concurrent requests max, renders capped at 120s
-- `FORCE_LOW_QUALITY=1` recommended for free-tier (480p, 15fps)
-- LaTeX not installed — use `Text()` instead of `MathTex()`/`Tex()`
-- Manim subprocess has a hard 120s timeout (configurable via `MANIM_TIMEOUT_SECONDS`)
+MIT licence. The [Geist](https://vercel.com/font) typeface is under the SIL Open Font Licence. The icons are from [Phosphor](https://phosphoricons.com), MIT licence.
