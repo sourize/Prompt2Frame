@@ -211,6 +211,9 @@ def check(code: str) -> ast.Module:
     if "construct" not in {m.name for m in methods}:
         raise Rejected("The class needs a construct(self) method.")
 
+    # f(x, /, self) would hide who comes first.
+    if any(isinstance(n, ast.arguments) and n.posonlyargs for n in nodes):
+        raise Rejected("Write parameters without '/'.")
     # "self" always means the scene, so helpers and fields defined on it are safe to use by name.
     selves = {id(m.args.args[0]) for m in methods if m.args.args and m.args.args[0].arg == "self"}
     own = {m.name for m in methods}
@@ -237,6 +240,7 @@ def check(code: str) -> ast.Module:
     outside += [part for m in methods for part in (m.args, m.returns) if part]
     loose = {id(n) for part in outside for n in ast.walk(part) if isinstance(n, ast.Name) and n.id in own}
 
+    called = {id(n.func) for n in nodes if isinstance(n, ast.Call)}
     for n in nodes:
         line = getattr(n, "lineno", 0)
         if id(n) in loose or (isinstance(n, ast.Name) and n.id == scene.name):
@@ -244,6 +248,8 @@ def check(code: str) -> ast.Module:
         # Names given as strings would never be looked at.
         if (isinstance(n, ast.keyword) and n.arg is None) or (isinstance(n, ast.Dict) and None in n.keys):
             raise Rejected(f"Line {line}: write the arguments out instead of using **.")
+        if isinstance(n, ast.Attribute) and n.attr == "set" and id(n) not in called:
+            raise Rejected(f"Line {line}: call .set(...) directly.")
         if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "set":
             if odd := [k.arg for k in n.keywords if k.arg and k.arg not in ATTRS]:
                 raise Rejected(f"Line {line}: set({odd[0]}=...) is not available.")
