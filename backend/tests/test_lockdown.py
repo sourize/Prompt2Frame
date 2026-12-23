@@ -44,6 +44,8 @@ def landlock() -> bool:
         "os.fork(); print('forked')",
         "os.execv('/bin/ls', ['ls'])",
         "os.kill(os.getppid(), 0); print('reached the parent')",
+        "ctypes.CDLL(None).syscall(234, os.getppid(), os.getppid(), 0) == 0 and print('signalled the parent'); print('blocked')",
+        "ctypes.CDLL(None).syscall(129, os.getppid(), 0, bytes(8) + b'\\xff' * 4 + bytes(116)) == 0 and print('queued a signal'); print('blocked')",
         "x = bytearray(2_000_000_000); print('took 2 GB')",
         "os.symlink('/etc/passwd', 'link'); print('linked')",
     ],
@@ -78,6 +80,32 @@ def test_it_can_still_do_its_job(tmp_path):
         """,
     )
     assert out.split() == ["thread", "True"]
+
+
+def test_it_refuses_to_lock_down_beside_a_running_thread(tmp_path):
+    code = f"""
+import sys, threading, time
+sys.path.insert(0, {str(SRC)!r})
+from lockdown import lock_down
+threading.Thread(target=time.sleep, args=(3,), daemon=True).start()
+lock_down({str(tmp_path)!r}, [], 5, 600)
+print("locked")
+"""
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=30)
+    assert "locked" not in out.stdout and "other threads" in out.stderr
+
+
+def test_it_refuses_a_kernel_without_landlock_unless_told(tmp_path):
+    code = f"""
+import sys
+sys.path.insert(0, {str(SRC)!r})
+import lockdown
+lockdown._landlock = lambda *_: False
+print(lockdown.lock_down({str(tmp_path)!r}, [], 5, 600, need_landlock=sys.argv[1] == "1"))
+"""
+    run = lambda need: subprocess.run([sys.executable, "-c", code, need], capture_output=True, text=True, timeout=30)  # noqa: E731
+    assert "no Landlock" in run("1").stderr
+    assert "'landlock': False" in run("0").stdout
 
 
 def test_endless_work_is_stopped(tmp_path):

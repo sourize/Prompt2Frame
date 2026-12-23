@@ -5,8 +5,8 @@ Everything here works without root, because free hosts do not offer it:
   Landlock  file access: system libraries to read, one job folder to write
   seccomp   no sockets, no new processes, no touching other processes
 
-Seccomp is required, so a host without it renders nothing. Landlock needs a
-recent kernel, so it is reported in /health instead.
+Both are required, so a host without them renders nothing. Landlock needs a
+recent kernel, and ALLOW_NO_LANDLOCK=1 is the owner's choice to go without it.
 """
 
 import ctypes
@@ -18,11 +18,11 @@ import struct
 libc = ctypes.CDLL(None, use_errno=True)
 
 EPERM, ENOSYS = 1, 38
-PR_SET_DUMPABLE, PR_SET_SECCOMP, PR_SET_NO_NEW_PRIVS = 4, 22, 38
+PR_SET_DUMPABLE, PR_SET_NO_NEW_PRIVS = 4, 38
 
 # x86-64 system call numbers.
 DENIED = {
-    "kill": 62, "tkill": 200, "ptrace": 101, "process_vm_readv": 310, "process_vm_writev": 311,
+    "kill": 62, "tkill": 200, "tgkill": 234, "rt_sigqueueinfo": 129, "rt_tgsigqueueinfo": 297, "ptrace": 101, "process_vm_readv": 310, "process_vm_writev": 311,
     "pidfd_open": 434, "pidfd_getfd": 438, "pidfd_send_signal": 424, "process_madvise": 440,
     "fork": 57, "vfork": 58, "execve": 59, "execveat": 322,
     "socket": 41, "connect": 42, "accept": 43, "sendto": 44, "recvfrom": 45, "sendmsg": 46, "recvmsg": 47,
@@ -43,7 +43,10 @@ def hide_from_children() -> None:
     libc.prctl(PR_SET_DUMPABLE, 0, 0, 0, 0)
 
 
-def lock_down(job_dir: str, readable: list[str], cpu_seconds: int, memory_mb: int) -> dict:
+def lock_down(job_dir: str, readable: list[str], cpu_seconds: int, memory_mb: int, need_landlock: bool = True) -> dict:
+    # Landlock covers only the calling thread and those it starts, so there must be no others yet.
+    if len(os.listdir("/proc/self/task")) != 1:
+        raise OSError("other threads are already running")
     used = resource.getrusage(resource.RUSAGE_SELF)
     cpu = int(used.ru_utime + used.ru_stime) + cpu_seconds
     for limit, value in (
@@ -57,6 +60,8 @@ def lock_down(job_dir: str, readable: list[str], cpu_seconds: int, memory_mb: in
     if libc.prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0):
         raise OSError(ctypes.get_errno(), "no_new_privs refused")
     landlock = _landlock(job_dir, readable)
+    if need_landlock and not landlock:
+        raise OSError("this kernel has no Landlock")
     _seccomp()
     return {"seccomp": True, "landlock": landlock}
 
@@ -86,7 +91,8 @@ def _seccomp() -> None:
 
     code = ctypes.create_string_buffer(b"".join(program))
     fprog = ctypes.create_string_buffer(struct.pack("HxxxxxxP", len(program), ctypes.addressof(code)))
-    if libc.prctl(PR_SET_SECCOMP, 2, fprog, 0, 0):
+    set_filter, every_thread = 1, 1
+    if libc.syscall(317, set_filter, every_thread, fprog):
         raise OSError(ctypes.get_errno(), "seccomp refused")
 
 

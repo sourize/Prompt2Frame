@@ -273,7 +273,7 @@ def explain(error: BaseException) -> str:
 
 
 def main() -> None:
-    job_dir, cpu_seconds, memory_mb = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
+    job_dir, cpu_seconds, memory_mb, need_landlock = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), sys.argv[4] != "0"
     out = os.fdopen(os.dup(1), "w", encoding="utf-8")
     null = os.open(os.devnull, os.O_WRONLY)
     os.dup2(null, 1)
@@ -289,14 +289,13 @@ def main() -> None:
     manim.config.progress_bar = "none"
     manim.config.verbosity = "CRITICAL"
     manim.config.dry_run = True
-    # One throwaway film loads fonts, codecs and lazy imports while the process still can.
+    # Loads fonts and lazy imports while the process still can. No encoder: its threads would start outside the walls.
     warm = {"event": "ready"}
     try:
         manim.Text("a")
         manim.Union(manim.Circle(), manim.Square())
-        Encoder(os.path.join(job_dir, "warm.mp4"), 1, lambda **_: None)(np.zeros((HEIGHT, WIDTH, 4), np.uint8), 1)
         readable = ["/usr", "/lib", "/lib64", "/etc", sys.prefix, sys.base_prefix, os.path.dirname(os.path.abspath(__file__))]
-        warm |= lock_down(job_dir, readable, cpu_seconds, memory_mb)
+        warm |= lock_down(job_dir, readable, cpu_seconds, memory_mb, need_landlock)
     except Exception as e:
         emit(event="broken", message=f"{type(e).__name__}: {e}")
         return

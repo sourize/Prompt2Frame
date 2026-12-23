@@ -34,9 +34,9 @@ There are two walls. Each is tested without relying on the other.
 | Read or write other files | Landlock allows system libraries and its own job folder |
 | Run for ever or fill the disk | Limits on CPU, memory, file size and open files, plus a two minute clock |
 
-The process handles one film and is thrown away. If seccomp is missing, nothing is drawn. If Landlock is missing, which depends on the host's kernel, `/health` says so.
+The process handles one film and is thrown away. If either lock is missing, nothing is drawn. Landlock depends on the host's kernel, so the owner can choose to go without it by setting `ALLOW_NO_LANDLOCK=1`. `/health` shows which locks are on.
 
-`tests/test_lockdown.py` tries 15 attacks from inside. With the walls removed, 14 of them succeed. With them, none do.
+`tests/test_lockdown.py` tries 16 attacks from inside. With the walls removed, 15 of them succeed. With them, none do.
 
 **Around it:** the browser only talks to `api/studio.js`, which forwards four exact routes and keeps every token on the server. Each visitor gets 5 films in 10 minutes and 25 a day. The queue holds 6. The server stops calling models after 250 calls a day. Films are kept for a day.
 

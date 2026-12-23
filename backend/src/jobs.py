@@ -134,6 +134,7 @@ class Performer:
     async def start(self) -> None:
         self.process = await asyncio.create_subprocess_exec(
             sys.executable, "-I", STAGE, str(self.dir), str(RENDER_SECONDS * 2), str(RENDER_MEMORY_MB),
+            "0" if os.getenv("ALLOW_NO_LANDLOCK") == "1" else "1",
             stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
             cwd=self.dir, limit=MAX_EVENT_BYTES,
             # A fresh environment: no API key, no tokens, nothing inherited.
