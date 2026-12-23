@@ -9,8 +9,4 @@ const proxy = {
   },
 };
 
-// Link previews need a full address. Vercel names the production domain at build time.
-const domain = process.env.VERCEL_PROJECT_PRODUCTION_URL;
-const preview = { name: "preview-image", transformIndexHtml: (html) => (domain ? html.replace('"/og.png"', `"https://${domain}/og.png"`) : html) };
-
-export default defineConfig({ plugins: [react(), preview], server: { proxy }, preview: { proxy } });
+export default defineConfig({ plugins: [react()], server: { proxy }, preview: { proxy } });

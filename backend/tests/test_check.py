@@ -28,6 +28,54 @@ def body(*lines: str) -> str:
     return f"from manim import *\nclass Film(Scene):\n    def construct(self):\n{inner}\n"
 
 
+GRAB = """
+class Film(Scene):
+    def load(self, p):
+        return p
+
+    def grab(self, p):
+        return self.load(p)
+"""
+
+
+@pytest.mark.parametrize(
+    "rest",
+    [
+        "    def construct(self):\n        Film.grab(np, 'x.npy')",
+        "    def wait(self, p):\n        self.load(p)\n    def construct(self):\n        Film.wait(np, 'x.npy')",
+        "    def construct(self):\n        Kept = Film",
+        "    x = grab(np, 'x.npy')\n    def construct(self):\n        pass",
+        "    x = [grab]\n    def construct(self):\n        pass",
+        "    def construct(self, g=grab):\n        g(np, 'x.npy')",
+        "    def construct(self, g=lambda: grab):\n        pass",
+        "    def construct(self) -> grab(np, 'x.npy'):\n        pass",
+        "    def construct(self, x: grab(np, 'x.npy') = 1):\n        pass",
+    ],
+)
+def test_a_method_never_gets_another_self(rest):
+    check(GRAB + "    def construct(self):\n        grab = self.grab(1)\n        self.add(Dot(), Text(str(grab)))")
+    with pytest.raises(Rejected):
+        check(GRAB + rest)
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "self.renderer = 1",
+        "self.renderer: int = 1",
+        "for self.queue in [1]:\n            pass",
+        "Circle().set(**{'__class__': 1})",
+        "Circle(**{'color': RED})",
+        "x = {**{'a': 1}}",
+        "Circle().set(file_name=1)",
+    ],
+)
+def test_hidden_names_are_refused(line):
+    with pytest.raises(Rejected):
+        check(body(line))
+    check(body("Circle().set(width=2, color=RED)", "self.speed = 2", "self.add(Dot([self.speed, 0, 0]))"))
+
+
 def test_a_normal_script_passes():
     check(SCRIPT)
 

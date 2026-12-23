@@ -38,7 +38,7 @@ There are two walls. Each is tested without relying on the other.
 
 The process handles one film and is thrown away. If either lock is missing, nothing is drawn. Landlock depends on the host's kernel, so the owner can choose to go without it by setting `ALLOW_NO_LANDLOCK=1`. `/health` shows which locks are on.
 
-`tests/test_lockdown.py` tries 16 attacks from inside. With the walls removed, 15 of them succeed. With them, none do.
+`tests/test_lockdown.py` tries 17 attacks from inside. With the walls removed, 16 of them succeed. With them, none do.
 
 **Around it:** the browser only talks to `api/studio.js`, which forwards four exact routes and keeps every token on the server. Each visitor gets 5 films in 10 minutes and 10 a day. The queue holds 6. The server stops calling models after 250 calls a day. Films are kept for a day.
 

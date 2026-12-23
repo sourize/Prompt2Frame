@@ -85,6 +85,13 @@ def _seccomp() -> None:
         jump(equal, 435, 0, 1), stmt(ret, errno | ENOSYS),
         jump(equal, 56, 0, 4), stmt(load, 16), jump(any_bit, 0x00010000, 1, 0), stmt(ret, errno | EPERM), stmt(ret, allow),
     ]  # fmt: skip
+    # fcntl and ioctl can choose which process gets a signal when a pipe has news. That could be the server.
+    program += [
+        jump(equal, 72, 0, 6), stmt(load, 24), jump(equal, 8, 2, 0), jump(equal, 10, 1, 0), jump(equal, 15, 0, 1),
+        stmt(ret, errno | EPERM), stmt(ret, allow),
+        jump(equal, 16, 0, 5), stmt(load, 24), jump(equal, 0x8901, 1, 0), jump(equal, 0x8902, 0, 1),
+        stmt(ret, errno | EPERM), stmt(ret, allow),
+    ]  # fmt: skip
     for number in DENIED.values():
         program += [jump(equal, number, 0, 1), stmt(ret, errno | EPERM)]
     program.append(stmt(ret, allow))

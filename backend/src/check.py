@@ -133,6 +133,25 @@ ATTRS = set(
     """.split()
 ) | RATES
 
+# What Manim's scenes already have beyond ATTRS. A script that names a field like one of these could then reach the real one.
+# tests/test_kit.py compares this with Manim.
+SCENE_PARTS = set(
+    """
+    add_mobjects_from_animations add_sound add_subcaption always_update_mobjects ambient_camera_rotation animations
+    begin_animations camera_class camera_target check_interactive_embed_is_valid compile_animation_data compile_animations
+    dearpygui_imported default_angled_camera_orientation_kwargs duration embed file_writer_settings foreground_mobjects
+    get_attrs get_mobject_family_members get_moving_and_static_mobjects get_moving_mobjects get_restructured_mobject_list
+    get_run_time get_time_progression get_top_level_mobjects interact interactive_embed interactive_mode
+    is_current_animation_frozen_frame key_to_function_map last_t manager meshes mouse_drag_orbit_controls
+    mouse_press_callbacks mouse_scroll_orbit_controls moving_mobjects next_section on_key_press on_key_release on_mouse_drag
+    on_mouse_motion on_mouse_press on_mouse_scroll output_plan pause play_internal queue random_seed
+    remove_fixed_in_frame_mobjects remove_fixed_orientation_mobjects remove_foreground_mobjects render renderer
+    restructure_mobjects session_spec set_key_function set_to_default_angled_camera_orientation should_update_mobjects
+    skip_animation_preview skip_animations static_mobjects stop_3dillusion_camera_rotation stop_condition time_progression
+    update_meshes update_mobjects update_self update_to_time updaters validate_run_time wait_until widgets
+    """.split()
+)
+
 NODES = (
     ast.Module, ast.ClassDef, ast.FunctionDef, ast.Lambda, ast.arguments, ast.arg, ast.Return, ast.Assign, ast.AugAssign,
     ast.AnnAssign, ast.For, ast.While, ast.If, ast.IfExp, ast.Expr, ast.Call, ast.keyword, ast.Name, ast.Attribute,
@@ -210,8 +229,24 @@ def check(code: str) -> ast.Module:
         elif isinstance(n, ast.Attribute) and isinstance(n.ctx, ast.Store) and _is_self(n.value):
             own.add(n.attr)
 
+    if taken := own & SCENE_PARTS:
+        raise Rejected(f"'{min(taken)}' is already part of the scene. Use another name.")
+
+    # A method must only ever be called through self. Called any other way, "self" could be numpy, and self.load its loader.
+    outside = [n for n in scene.body if not isinstance(n, ast.FunctionDef)]
+    outside += [part for m in methods for part in (m.args, m.returns) if part]
+    loose = {id(n) for part in outside for n in ast.walk(part) if isinstance(n, ast.Name) and n.id in own}
+
     for n in nodes:
         line = getattr(n, "lineno", 0)
+        if id(n) in loose or (isinstance(n, ast.Name) and n.id == scene.name):
+            raise Rejected(f"Line {line}: call methods through self, inside construct.")
+        # Names given as strings would never be looked at.
+        if (isinstance(n, ast.keyword) and n.arg is None) or (isinstance(n, ast.Dict) and None in n.keys):
+            raise Rejected(f"Line {line}: write the arguments out instead of using **.")
+        if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "set":
+            if odd := [k.arg for k in n.keywords if k.arg and k.arg not in ATTRS]:
+                raise Rejected(f"Line {line}: set({odd[0]}=...) is not available.")
         if not isinstance(n, NODES):
             raise Rejected(f"Line {line}: '{type(n).__name__}' is not available here.")
         if isinstance(n, (ast.FunctionDef, ast.ClassDef)) and n.decorator_list:
