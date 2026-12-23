@@ -209,12 +209,6 @@ app.add_middleware(SecurityHeadersMiddleware)
 class EnhancedResourceGuard(BaseHTTPMiddleware):
     def __init__(self, app):
         super().__init__(app)
-        self.last_check = 0
-        self.cooldown = 5  # seconds between CPU checks
-        self.cpu_threshold = 98
-        self.memory_threshold = (
-            99  # Relaxed for cloud containers (often report host memory)
-        )
         self.max_concurrent = 2
 
     async def dispatch(self, request: Request, call_next):
@@ -226,81 +220,28 @@ class EnhancedResourceGuard(BaseHTTPMiddleware):
         ):
             return await call_next(request)
 
-        start_time = time.time()
-
-        # Rate limiting: max concurrent requests (always checked)
+        # Prevent queue buildup — only N concurrent generation requests allowed
         if app_state["active_requests"] >= self.max_concurrent:
-            logger.warning("Too many concurrent requests")
+            logger.warning("Too many concurrent requests: %d", app_state["active_requests"])
             return JSONResponse(
                 {
                     "error": "Too many concurrent requests",
                     "active_requests": app_state["active_requests"],
-                    "retry_after": self.cooldown,
+                    "retry_after": 5,
                 },
                 status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-                headers={"Retry-After": str(self.cooldown)},
-            )
-
-        # Throttle CPU/memory checks
-        current_time = time.time()
-        if current_time - self.last_check < self.cooldown:
-            app_state["active_requests"] += 1
-            app_state["total_requests"] += 1
-            try:
-                response = await call_next(request)
-                elapsed = time.time() - start_time
-                response.headers["X-Response-Time"] = f"{elapsed:.3f}s"
-                return response
-            except Exception as e:
-                app_state["failed_requests"] += 1
-                logger.error(f"Request failed: {str(e)}")
-                raise
-            finally:
-                app_state["active_requests"] -= 1
-
-        self.last_check = current_time
-
-        # Resource checks
-        cpu_usage = psutil.cpu_percent(interval=0.1)
-        memory_usage = psutil.virtual_memory().percent
-
-        if cpu_usage > self.cpu_threshold:
-            logger.warning(f"High CPU usage: {cpu_usage}%")
-            return JSONResponse(
-                {
-                    "error": "Server overloaded - high CPU usage",
-                    "cpu_usage": cpu_usage,
-                    "retry_after": self.cooldown,
-                },
-                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                headers={"Retry-After": str(self.cooldown)},
-            )
-
-        if memory_usage > self.memory_threshold:
-            logger.warning(f"High memory usage: {memory_usage}%")
-            return JSONResponse(
-                {
-                    "error": "Server overloaded - high memory usage",
-                    "memory_usage": memory_usage,
-                    "retry_after": self.cooldown,
-                },
-                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                headers={"Retry-After": str(self.cooldown)},
+                headers={"Retry-After": "5"},
             )
 
         app_state["active_requests"] += 1
         app_state["total_requests"] += 1
 
+        start_time = time.time()
         try:
             response = await call_next(request)
             elapsed = time.time() - start_time
-
-            # Add performance headers
             response.headers["X-Response-Time"] = f"{elapsed:.3f}s"
-            response.headers["X-CPU-Usage"] = f"{cpu_usage:.1f}%"
-            response.headers["X-Memory-Usage"] = f"{memory_usage:.1f}%"
             return response
-
         except Exception as e:
             app_state["failed_requests"] += 1
             logger.error(f"Request failed: {str(e)}")
