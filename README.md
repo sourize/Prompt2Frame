@@ -1,10 +1,10 @@
 # Prompt2Frame
 
-Write a sentence, get a short animated film.
+Describe an animation in a sentence, get a video. Then ask for changes.
 
-![A still from a film, with the sentence it came from below it](frontend/public/og.png)
+![A cube opened into its six faces, from one of the example films](frontend/public/og.png)
 
-The sentence is also the player. Its words light up as their part of the film plays, and dragging along them moves through it. While a film is being drawn, the same sentence fills with ink and the newest real frame is on screen.
+It works like a chat. Your prompt is a message and the film is the reply. The words of your message brighten as their part of the film plays. While a film is being drawn, you see the newest real frame, not a spinner. "Make the lines purple" changes the last film.
 
 A language model writes a [Manim](https://www.manim.community) script for the sentence. That script is code nobody has read, written because a stranger asked for it. Running it safely is most of the work here.
 
@@ -55,7 +55,7 @@ The first version searched the script for forbidden words and ran it with the se
 | Middle wait, sentence to film | 13.7 seconds |
 | Showed the right thing, judged by eye | 9 of 12 |
 
-This is one run, and models vary: the run before it, with a slightly older prompt, gave 11 films, 8 of them right. The three weak films were a muddled triangle proof, a Pythagoras title sitting on a square, and a cube that opened and then closed again.
+This is one run, and models vary: the run before it, with a slightly older prompt, gave 11 films, 8 of them right. The wording for follow-up messages has changed since, and that was only tried by hand. The three weak films were a muddled triangle proof, a Pythagoras title sitting on a square, and a cube that opened and then closed again.
 
 There is no fair "before" to compare with. The first version asked for a model that Groq has since switched off, so today it makes nothing.
 
@@ -128,4 +128,4 @@ frontend/api/studio.js    the only way in from the browser
 frontend/src/             the page
 ```
 
-MIT licence. The [Recursive](https://www.recursive.design) typeface is under the SIL Open Font Licence.
+MIT licence. The [Geist](https://vercel.com/font) typeface is under the SIL Open Font Licence.

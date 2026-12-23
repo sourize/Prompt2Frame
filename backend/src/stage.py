@@ -38,14 +38,14 @@ STILLS = 24
 
 GROUNDS = {
     "day": {
-        "PAPER": "#E8EDF2", "INK": "#14172B", "RED": "#E4322B", "ORANGE": "#F26B1D", "YELLOW": "#F5B700",
+        "PAPER": "#F3F3F4", "INK": "#18181B", "RED": "#E4322B", "ORANGE": "#F26B1D", "YELLOW": "#F5B700",
         "GOLD": "#C98A00", "GREEN": "#0B8F5A", "TEAL": "#0C8C9A", "BLUE": "#1F48F5", "PURPLE": "#7B3FE4",
-        "MAROON": "#8E1F4B", "PINK": "#F0569A", "GRAY": "#8A92A3", "BROWN": "#7A4A2B",
+        "MAROON": "#8E1F4B", "PINK": "#F0569A", "GRAY": "#8A8A92", "BROWN": "#7A4A2B",
     },
     "night": {
-        "PAPER": "#0E1230", "INK": "#F3F5FB", "RED": "#FF5A4F", "ORANGE": "#FF9147", "YELLOW": "#FFD23F",
+        "PAPER": "#222225", "INK": "#FAFAFA", "RED": "#FF5A4F", "ORANGE": "#FF9147", "YELLOW": "#FFD23F",
         "GOLD": "#E8B04B", "GREEN": "#3DDC97", "TEAL": "#3CCFCF", "BLUE": "#5B8CFF", "PURPLE": "#B08CFF",
-        "MAROON": "#D9527F", "PINK": "#FF8BC2", "GRAY": "#8088A6", "BROWN": "#B9855E",
+        "MAROON": "#D9527F", "PINK": "#FF8BC2", "GRAY": "#8E8E96", "BROWN": "#B9855E",
     },
 }  # fmt: skip
 
@@ -60,7 +60,7 @@ def palette(ground: str) -> dict[str, manim.ManimColor]:
             "_D": base[hue].interpolate(black, 0.15), "_E": base[hue].interpolate(black, 0.35),
         }  # fmt: skip
         out |= {hue + s: c for s, c in shades.items()}
-    # White on pale paper or black on midnight blue would vanish, so both mean ink.
+    # White on pale paper or black on charcoal would vanish, so both mean ink.
     out |= {"WHITE": base["INK"], "BLACK": base["INK"]}
     out |= {
         "LIGHT_BROWN": out["BROWN"], "DARK_BROWN": out["BROWN"], "LIGHT_PINK": out["PINK_A"], "DARK_BLUE": out["BLUE_E"],
@@ -312,7 +312,7 @@ def main() -> None:
             if isinstance(getattr(manim, name, None), manim.ManimColor):
                 getattr(manim, name)._internal_value = color._internal_value.copy()
         manim.config.background_color = colors["PAPER"]
-        manim.Text.set_default(font="Recursive")
+        manim.Text.set_default(font="Geist")
         manim.DecimalNumber.set_default(mob_class=manim.Text)
         manim.NumberLine.set_default(label_constructor=manim.Text)
 

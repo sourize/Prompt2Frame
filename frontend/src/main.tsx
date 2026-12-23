@@ -3,9 +3,11 @@ import { createRoot } from "react-dom/client";
 import { App } from "./App.tsx";
 import "./styles.css";
 
-// Films come in two grounds, day and night, and the page wears the same one.
-const saved = localStorage.getItem("ground") ?? (window.matchMedia("(prefers-color-scheme: dark)").matches ? "night" : "day");
-document.documentElement.dataset.ground = saved === "night" ? "night" : "day";
+// Dark unless the visitor chose light. The examples exist in both.
+if (localStorage.getItem("ground") === "day") {
+  document.documentElement.dataset.ground = "day";
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", "#fbfbfb");
+}
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

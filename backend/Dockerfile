@@ -11,7 +11,7 @@ RUN apt-get update \
   && useradd --uid 1000 --create-home app
 COPY --from=build /venv /venv
 ENV PATH=/venv/bin:$PATH PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
-COPY fonts/*.ttf /usr/share/fonts/recursive/
+COPY fonts/*.ttf /usr/share/fonts/geist/
 RUN fc-cache -f && python -m compileall -q /venv
 WORKDIR /app
 COPY src src

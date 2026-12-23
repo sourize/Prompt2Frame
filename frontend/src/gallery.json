@@ -107,26 +107,5 @@
    6.55
   ],
   "script": "from manim import *\nimport numpy as np\n\nclass Film(Scene):\n    def construct(self):\n        # simple cue function (does nothing visually)\n        def cue(txt: str):\n            pass\n\n        # pendulum parameters\n        pivot = np.array([0, 2.5, 0])          # top point\n        length = 3.0                           # length of rod\n        bob_radius = 0.3\n        amp = PI / 3                           # 60 degrees\n        omega = 2 * PI                         # one oscillation per second\n        damping = 0.6\n\n        # time tracker\n        t = ValueTracker(0)\n\n        # angle as a function of time (piecewise: first 2 s no damping, then damping)\n        def theta(s):\n            if s < 2:\n                return amp * np.cos(omega * s)\n            else:\n                return amp * np.exp(-damping * (s - 2)) * np.cos(omega * (s - 2))\n\n        # bob position based on current time\n        def bob_pos():\n            th = theta(t.get_value())\n            return pivot + length * np.array([np.sin(th), -np.cos(th), 0])\n\n        # pendulum drawing (rod + bob)\n        pendulum = always_redraw(lambda: VGroup(\n            Line(pivot, bob_pos(), color=INK, stroke_width=6),\n            Circle(radius=bob_radius, color=INK, fill_color=RED,\n                   fill_opacity=1, stroke_width=6).move_to(bob_pos())\n        ))\n\n        # add to scene\n        self.add(pendulum)\n\n        # first cue: swing back and forth (no damping)\n        cue(\"A pendulum swings back and forth\")\n        self.play(t.animate.set_value(2), run_time=2, rate_func=linear)\n\n        # second cue: slowing down until it stops\n        cue(\"slowing down until it stops\")\n        self.play(t.animate.set_value(8), run_time=6, rate_func=linear)\n\n        self.wait(1)"
- },
- {
-  "slug": "network",
-  "prompt": "A small neural network with three layers lights up from left to right",
-  "seconds": 7.0,
-  "beats": [
-   0.0,
-   0.34,
-   0.69,
-   1.03,
-   1.37,
-   1.71,
-   2.06,
-   3.0,
-   3.53,
-   4.07,
-   4.6,
-   5.13,
-   5.67
-  ],
-  "script": "from manim import *\nimport numpy as np\n\nINK = BLACK\nPAPER = \"#e0e0e0\"          # pale blue‑grey paper colour\nLIT = YELLOW               # colour for a lit neuron\n\nclass Film(Scene):\n    def construct(self):\n        # ---------- step 1: draw a small neural network with three layers ----------\n        cue(\"A small neural network with three layers\")\n        \n        # parameters\n        layer_x = [-3, 0, 3]               # x‑positions of the three layers\n        n_per_layer = 3                    # neurons per layer\n        neuron_radius = 0.35\n        v_spacing = 1.2                    # vertical spacing between neurons\n        \n        # create neurons\n        layers = []\n        for x in layer_x:\n            neurons = VGroup()\n            for i in range(n_per_layer):\n                circ = Circle(\n                    radius=neuron_radius,\n                    stroke_color=INK,\n                    stroke_width=6,\n                    fill_color=PAPER,\n                    fill_opacity=1,\n                )\n                circ.move_to(np.array([x, (i - (n_per_layer-1)/2) * v_spacing, 0]))\n                neurons.add(circ)\n            layers.append(neurons)\n        network = VGroup(*layers).arrange(RIGHT, buff=2)\n        \n        # create connections (full connections between successive layers)\n        connections = VGroup()\n        for left, right in zip(layers, layers[1:]):\n            for l_neuron in left:\n                for r_neuron in right:\n                    line = Line(\n                        start=l_neuron.get_center(),\n                        end=r_neuron.get_center(),\n                        color=INK,\n                        stroke_width=4,\n                    )\n                    connections.add(line)\n        \n        # draw connections first, then neurons\n        self.play(Create(connections, run_time=1.5))\n        self.play(Create(network, run_time=1.5))\n        \n        # ---------- step 2: lights up from left to right ----------\n        cue(\"lights up from left to right\")\n        \n        # light each layer in turn\n        layer_animations = []\n        for layer in layers:\n            anim = layer.animate.set_fill(LIT, opacity=1)\n            layer_animations.append(anim)\n        self.play(\n            LaggedStart(*layer_animations, lag_ratio=0.4),\n            run_time=3,\n        )\n        \n        self.wait(1)"
  }
 ]

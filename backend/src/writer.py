@@ -46,8 +46,8 @@ Rules
 If the sentence cannot be shown as an animation at all, or asks for something hateful or sexual, output one line instead: NO: <a short, friendly reason>."""
 
 GROUND_LINES = {
-    "day": ("pale blue-grey paper.", "WHITE and BLACK both come out as INK. For something white, use a shape with fill PAPER and an INK outline."),
-    "night": ("deep midnight blue.", "WHITE and BLACK both come out as INK, which is white here."),
+    "day": ("pale, almost white paper.", "WHITE and BLACK both come out as INK. For something white, use a shape with fill PAPER and an INK outline."),
+    "night": ("dark charcoal.", "WHITE and BLACK both come out as INK, which is white here."),
 }
 
 
@@ -73,9 +73,10 @@ def messages(prompt: str, ground: str, previous: tuple[str, str] | None = None, 
     ask = f"The sentence:\n{prompt}"
     if previous:
         ask = (
-            f"This script was made for the sentence:\n{previous[0]}\n\n{previous[1]}\n\n"
-            f"The sentence is now:\n{prompt}\n\nChange only what the new sentence asks for and keep the rest. "
-            "Update the cues to the new words. Output the whole script."
+            f"This script made the last film, for:\n{previous[0]}\n\n{previous[1]}\n\n"
+            f"The next message is:\n{prompt}\n\nIf it asks for a change, change only that and keep the rest. "
+            "If it describes a different film, ignore the old script and write a new one. "
+            "Either way, cue only words of the new message, in order, where each one shows. Output the whole script."
         )
     if failure:
         ask += (
