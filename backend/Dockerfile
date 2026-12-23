@@ -1,86 +1,22 @@
-# ────────────────────────────────────────────────────────────────────────────
-# 1) Base image: Python 3.10-slim
-# ────────────────────────────────────────────────────────────────────────────
-FROM python:3.10-slim-bookworm
+# Compilers stay in the first stage, so a script that escapes finds no tools.
+FROM python:3.12-slim-bookworm AS build
+RUN apt-get update && apt-get install -y --no-install-recommends gcc pkg-config python3-dev libcairo2-dev libpango1.0-dev
+COPY requirements.txt .
+RUN python -m venv /venv && /venv/bin/pip install --no-cache-dir -r requirements.txt
 
-# ────────────────────────────────────────────────────────────────────────────
-# 2) Set working directory
-# ────────────────────────────────────────────────────────────────────────────
+FROM python:3.12-slim-bookworm
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends libcairo2 libpango-1.0-0 libpangocairo-1.0-0 fontconfig fonts-dejavu-core \
+  && rm -rf /var/lib/apt/lists/* \
+  && useradd --uid 1000 --create-home app
+COPY --from=build /venv /venv
+ENV PATH=/venv/bin:$PATH PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+COPY fonts/*.ttf /usr/share/fonts/recursive/
+RUN fc-cache -f && python -m compileall -q /venv
 WORKDIR /app
-
-# ────────────────────────────────────────────────────────────────────────────
-# 3) Install system dependencies (including ffmpeg for Manim)
-# ────────────────────────────────────────────────────────────────────────────
-RUN apt-get update && \
-    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-      build-essential \
-      python3-dev \
-      python3-pip \
-      python3-setuptools \
-      python3-wheel \
-      libcairo2-dev \
-      libpango1.0-dev \
-      libpangocairo-1.0-0 \
-      libgdk-pixbuf-2.0-dev \
-      libffi-dev \
-      shared-mime-info \
-      curl \
-      ffmpeg \
-    && rm -rf /var/lib/apt/lists/*
-
-# ────────────────────────────────────────────────────────────────────────────
-# 4) Copy requirements.txt (to leverage Docker layer caching)
-# ────────────────────────────────────────────────────────────────────────────
-COPY requirements.txt /app/requirements.txt
-
-# ────────────────────────────────────────────────────────────────────────────
-# 5) Install Python dependencies
-# ────────────────────────────────────────────────────────────────────────────
-RUN pip install --no-cache-dir -r /app/requirements.txt
-
-# ────────────────────────────────────────────────────────────────────────────
-# 6) Copy the rest of the application code
-# ────────────────────────────────────────────────────────────────────────────
-COPY . /app
-
-# ────────────────────────────────────────────────────────────────────────────
-# 7) Create media/videos folder and give write permissions
-# ────────────────────────────────────────────────────────────────────────────
-RUN mkdir -p /app/media/videos && \
-    chmod -R 777 /app/media
-
-# ────────────────────────────────────────────────────────────────────────────
-# 8) Create non-root user and chown /app
-# ────────────────────────────────────────────────────────────────────────────
-RUN useradd -m -u 1000 appuser && \
-    chown -R appuser:appuser /app
-
-# ────────────────────────────────────────────────────────────────────────────
-# 9) Switch to non-root user
-# ────────────────────────────────────────────────────────────────────────────
-USER appuser
-
-# ────────────────────────────────────────────────────────────────────────────
-# 10) Environment variables
-#     - PYTHONPATH so that "src.app" is importable
-#     - Unbuffered stdout so logs appear immediately
-# ────────────────────────────────────────────────────────────────────────────
-ENV PYTHONPATH=/app
-ENV PYTHONUNBUFFERED=1
-
-# ────────────────────────────────────────────────────────────────────────────
-# 11) Expose port 8000 (platform will override $PORT if provided)
-# ────────────────────────────────────────────────────────────────────────────
+COPY src src
+USER app
 EXPOSE 7860
-
-# ────────────────────────────────────────────────────────────────────────────
-# 12) Final command (shell‐form) so $PORT expands at runtime
-# ────────────────────────────────────────────────────────────────────────────
-CMD sh -c "uvicorn src.app:app \
-    --host 0.0.0.0 \
-    --port ${PORT:-7860} \
-    --workers 1 \
-    --proxy-headers \
-    --forwarded-allow-ips='*' \
-    --timeout-keep-alive 75 \
-    --log-level info"
+# One worker: jobs live in memory. No --proxy-headers: app.py decides which address to believe.
+# No access log: it would keep visitor addresses.
+CMD ["sh", "-c", "exec uvicorn src.app:app --host 0.0.0.0 --port ${PORT:-7860} --no-proxy-headers --no-server-header --no-access-log"]

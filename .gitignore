@@ -1,101 +1,27 @@
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Dependencies and builds
+node_modules/
+dist/
+.vercel/
+
 # Python
 __pycache__/
-*.py[cod]
-*$py.class
-*.so
-.Python
-build/
-develop-eggs/
-dist/
-downloads/
-eggs/
-.eggs/
-/backend/lib/
-/backend/lib64/
-parts/
-sdist/
-var/
-wheels/
-*.egg-info/
-.installed.cfg
-*.egg
-
-# Virtual Environment
+*.pyc
+.pytest_cache/
+.ruff_cache/
 venv/
-env/
-ENV/
+.venv/
 myenv/
-.env
-.venv
-env.bak/
-venv.bak/
 
-# IDE specific files
+# Local films and tools
+backend/media/
+backend/bench/
+.claude/
+*.log
+.DS_Store
 .idea/
 .vscode/
-*.swp
-*.swo
-.DS_Store
-*.sublime-workspace
-*.sublime-project
-
-# Manim specific
-media/
-videos/
-images/
-Tex/
-*.mp4
-*.gif
-*.png
-*.jpg
-*.jpeg
-*.svg
-*.log
-
-# Project specific
-*.mp4
-*.gif
-*.png
-*.jpg
-*.jpeg
-*.svg
-*.log
-
-# Environment variables
-.env
-.env.local
-.env.*.local
-
-# Logs
-logs/
-*.log
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-
-# Dependencies
-node_modules/
-package-lock.json
-yarn.lock
-
-# Testing
-.coverage
-htmlcov/
-.pytest_cache/
-.tox/
-.nox/
-coverage.xml
-*.cover
-.hypothesis/
-
-# Distribution
-dist/
-build/
-*.egg-info/
-
-# Jupyter Notebook
-.ipynb_checkpoints
-*.ipynb
-
-# Local development
-*.local
