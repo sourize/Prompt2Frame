@@ -30,6 +30,15 @@ def test_the_kit_and_the_allowlist_agree():
     assert all(callable(getattr(kit, name)) for name in kit.NAMES)
 
 
+def test_the_checker_knows_every_part_of_a_scene():
+    parts = set()
+    for name in check.SCENES:
+        scene = getattr(manim, name)
+        parts |= set(dir(scene)) | set(vars(scene()))
+    public = {p for p in parts if not p.startswith("_")}
+    assert public - check.ATTRS - {"construct", "setup", "tear_down"} == check.SCENE_PARTS
+
+
 def test_every_icon_draws():
     for name in kit.ICONS:
         assert kit.icon(name, manim.RED, 2).height <= 2.01
