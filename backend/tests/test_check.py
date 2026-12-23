@@ -44,6 +44,10 @@ class Film(Scene):
         "    def construct(self):\n        Film.grab(np, 'x.npy')",
         "    def wait(self, p):\n        self.load(p)\n    def construct(self):\n        Film.wait(np, 'x.npy')",
         "    def construct(self):\n        Kept = Film",
+        "    def take(x, /, self, p):\n        self.load(p)\n    def construct(self):\n        self.take(np, 'x.npy')",
+        "    def take(x, self, p):\n        self.load(p)\n    def construct(self):\n        self.take(np, 'x.npy')",
+        "    def take(x, *, self):\n        self.load(1)\n    def construct(self):\n        self.take(self=np)",
+        "    def take(x, *self):\n        self.load(1)\n    def construct(self):\n        self.take(np)",
         "    x = grab(np, 'x.npy')\n    def construct(self):\n        pass",
         "    x = [grab]\n    def construct(self):\n        pass",
         "    def construct(self, g=grab):\n        g(np, 'x.npy')",
@@ -68,6 +72,8 @@ def test_a_method_never_gets_another_self(rest):
         "Circle(**{'color': RED})",
         "x = {**{'a': 1}}",
         "Circle().set(file_name=1)",
+        "f = Circle().set\n        f(file_name=1)",
+        "self.play(ApplyMethod(Circle().set, 1))",
     ],
 )
 def test_hidden_names_are_refused(line):
